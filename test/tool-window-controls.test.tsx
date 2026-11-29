@@ -127,6 +127,30 @@ it('never hides the command being reviewed for approval', () => {
   expect(screen.queryByRole('button', { name: 'Minimize window' })).toBeNull();
 });
 
+it('opens a file result containing only an image in fullscreen', () => {
+  const image = {
+    mediaType: 'image/png',
+    data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=',
+  };
+  render(
+    <StrictMode>
+      <FileSheet
+        name="Read"
+        input={{ file_path: '/example/pixel.png' }}
+        result={{ ...result()!, content: '', images: [image] }}
+      />
+    </StrictMode>
+  );
+  expect(screen.getByRole('img', { name: 'pixel.png' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Open fullscreen' }));
+  const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByRole('img', { name: 'pixel.png' }).getAttribute('src')).toBe(
+    `data:${image.mediaType};base64,${image.data}`
+  );
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close fullscreen' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 describe.each(['command', 'file'])('%s minimisation lifetime', kind => {
   it('remembers virtualised calls independently and resets for another transcript', () => {
     const ui = (visible: boolean, scope = 'session-a') => (

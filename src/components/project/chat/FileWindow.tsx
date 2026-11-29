@@ -448,6 +448,7 @@ export function FileSheet({
   const language = resolveLang(fileExt(sheet.path));
   const memory = isMemoryFile(input);
   const total = sheet.rows?.length ?? 0;
+  const hasContent = total > 0 || !!sheet.note || !!sheet.images?.length;
   const clamp = ROW_CLAMP[kind];
   const clamped = !expanded && total > clamp;
 
@@ -486,7 +487,7 @@ export function FileSheet({
         memory={memory}
         clamped={clamped}
         onToggleClamp={total > clamp ? () => setExpanded(e => !e) : undefined}
-        onExpand={total > 0 || sheet.note ? () => setFull(true) : undefined}
+        onExpand={hasContent ? () => setFull(true) : undefined}
         onMinimize={() => setMinimized(true)}
         preview={preview}
       />

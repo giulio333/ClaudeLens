@@ -105,27 +105,6 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
-export function ExpandIcon() {
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M9 3H3v6" />
-      <path d="M15 21h6v-6" />
-      <path d="M3 3l7 7" />
-      <path d="M21 21l-7-7" />
-    </svg>
-  );
-}
-
 export function CloseIcon() {
   return (
     <svg
