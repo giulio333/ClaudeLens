@@ -25,6 +25,7 @@ import { useChatAutoScroll } from './useAutoScroll';
 import { useTranscriptModel } from './useTranscriptModel';
 import type { RemoteTranscript } from '../../remote-origin';
 import { DiffsOpenContext } from './diffs-open';
+import { ToolWindowStateProvider } from './ToolWindowStateProvider';
 import { AdvisorBadge, MessageBubble, ToolsHiddenBadge } from './MessageBubble';
 import { ChatControlPill } from './ChatControlPill';
 import { deriveContext } from '../terminal/context-window';
@@ -653,93 +654,95 @@ export function TranscriptBody({
   );
 
   return (
-    <DiffsOpenContext.Provider value={diffsOpen}>
-      {focusMissed && !hidden && (
-        <div
-          role="status"
-          style={{
-            padding: '8px 28px',
-            fontSize: 12.5,
-            color: 'var(--cl-ink-2)',
-            background: 'var(--cl-paper-2)',
-            borderBottom: '1px solid var(--cl-line)',
-          }}
-        >
-          That match is in this session's history but not in the transcript this view can load — it
-          sits before a <code>/compact</code>, which the reader stops at.{' '}
-          <button
-            onClick={() => setFocusMissed(false)}
-            style={{ color: 'var(--cl-accent)', textDecoration: 'underline' }}
+    <ToolWindowStateProvider scope={scrollKey}>
+      <DiffsOpenContext.Provider value={diffsOpen}>
+        {focusMissed && !hidden && (
+          <div
+            role="status"
+            style={{
+              padding: '8px 28px',
+              fontSize: 12.5,
+              color: 'var(--cl-ink-2)',
+              background: 'var(--cl-paper-2)',
+              borderBottom: '1px solid var(--cl-line)',
+            }}
           >
-            Dismiss
-          </button>
-        </div>
-      )}
-      {/* Hidden, never unmounted, while something covers it: its scroll position,
+            That match is in this session's history but not in the transcript this view can load —
+            it sits before a <code>/compact</code>, which the reader stops at.{' '}
+            <button
+              onClick={() => setFocusMissed(false)}
+              style={{ color: 'var(--cl-accent)', textDecoration: 'underline' }}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+        {/* Hidden, never unmounted, while something covers it: its scroll position,
           highlight layer and scroll-spy survive, and so does the composer's draft. */}
-      <div
-        className="cl-chat-workspace cl-chat-workspace--focus"
-        style={hidden ? { display: 'none' } : undefined}
-        data-composer={composer ? true : undefined}
-        data-composer-lock={composer?.locked ? true : undefined}
-      >
-        <main
-          className="cl-chat-feed"
-          ref={feedRef}
-          onScroll={handleFeedScroll}
-          onWheel={onFeedWheel}
+        <div
+          className="cl-chat-workspace cl-chat-workspace--focus"
+          style={hidden ? { display: 'none' } : undefined}
+          data-composer={composer ? true : undefined}
+          data-composer-lock={composer?.locked ? true : undefined}
         >
-          {placeholder != null && <p className="cl-transcript-state">{placeholder}</p>}
+          <main
+            className="cl-chat-feed"
+            ref={feedRef}
+            onScroll={handleFeedScroll}
+            onWheel={onFeedWheel}
+          >
+            {placeholder != null && <p className="cl-transcript-state">{placeholder}</p>}
 
-          {processed.length > 0 && (
-            <div className="cl-chat-reading">
-              <div className="cl-transcript-inner" ref={mergedInnerRef}>
-                {/* The sizer carries the full measured height of the list, so the
+            {processed.length > 0 && (
+              <div className="cl-chat-reading">
+                <div className="cl-transcript-inner" ref={mergedInnerRef}>
+                  {/* The sizer carries the full measured height of the list, so the
                     scrollbar, the bottom-pinning ResizeObserver and the minimap
                     all see the whole session even though only the rows around the
                     viewport are mounted. */}
-                <div className="cl-vlist" style={{ height: rowVirtualizer.getTotalSize() }}>
-                  {rowVirtualizer.getVirtualItems().map(v => (
-                    <div
-                      key={v.key}
-                      data-index={v.index}
-                      ref={rowVirtualizer.measureElement}
-                      className="cl-vrow"
-                      style={{ top: v.start }}
-                    >
-                      {renderRow(rows[v.index])}
-                    </div>
-                  ))}
-                </div>
-                {/* After the list, never a row of it: an ephemeral row would shift
+                  <div className="cl-vlist" style={{ height: rowVirtualizer.getTotalSize() }}>
+                    {rowVirtualizer.getVirtualItems().map(v => (
+                      <div
+                        key={v.key}
+                        data-index={v.index}
+                        ref={rowVirtualizer.measureElement}
+                        className="cl-vrow"
+                        style={{ top: v.start }}
+                      >
+                        {renderRow(rows[v.index])}
+                      </div>
+                    ))}
+                  </div>
+                  {/* After the list, never a row of it: an ephemeral row would shift
                     the virtualizer's indices on every chunk. Inside the observed
                     column, so the bottom pin follows it as it grows. */}
-                {tail?.(processed.length + 1)}
+                  {tail?.(processed.length + 1)}
+                </div>
               </div>
-            </div>
-          )}
-        </main>
+            )}
+          </main>
 
-        <HighlightToolbar
-          toolbar={highlightLayer.toolbar}
-          onPick={highlightLayer.pickColor}
-          onRemove={highlightLayer.removeCurrent}
-        />
-
-        {contextRail && (
-          <ContextRail
-            files={readFiles}
-            cwd={project.realPath}
-            turnOf={turnOfRead}
-            activeTurn={activeTurn}
-            onJump={jumpToTurn}
-            openerFor={fileOpenerFor}
+          <HighlightToolbar
+            toolbar={highlightLayer.toolbar}
+            onPick={highlightLayer.pickColor}
+            onRemove={highlightLayer.removeCurrent}
           />
-        )}
 
-        {pill}
-        {composer?.node}
-      </div>
-    </DiffsOpenContext.Provider>
+          {contextRail && (
+            <ContextRail
+              files={readFiles}
+              cwd={project.realPath}
+              turnOf={turnOfRead}
+              activeTurn={activeTurn}
+              onJump={jumpToTurn}
+              openerFor={fileOpenerFor}
+            />
+          )}
+
+          {pill}
+          {composer?.node}
+        </div>
+      </DiffsOpenContext.Provider>
+    </ToolWindowStateProvider>
   );
 }

@@ -8542,13 +8542,69 @@ button.cl-pill-model[data-on] {
   gap: 6px;
   flex: 0 0 auto;
 }
-.cl-term-lights i {
+.cl-term-lights i,
+.cl-term-lights button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 9px;
   height: 9px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
-  /* Decorative, hence `aria-hidden` on the group: they are the signature of the
-     window, not controls — the real actions sit at the other end of the bar. */
   background: oklch(0.66 0.15 25);
+}
+.cl-term-lights button {
+  position: relative;
+  color: oklch(0.2 0.02 45);
+  font-size: 9px;
+  line-height: 1;
+  cursor: pointer;
+}
+/* Keep the familiar small dots, with a larger pointer target. */
+.cl-term-lights button::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+}
+.cl-term-lights button span {
+  opacity: 0;
+}
+.cl-term-lights:hover button span,
+.cl-term-lights button:focus-visible span {
+  opacity: 1;
+}
+.cl-term-lights button:focus-visible,
+.cl-term-restore:focus-visible {
+  outline: 2px solid var(--t-ink);
+  outline-offset: 3px;
+}
+.cl-term-restore {
+  width: 100%;
+  height: 32px;
+  border: 0;
+  color: var(--t-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.cl-term-restore:focus-visible {
+  outline-offset: -3px;
+}
+.cl-term-restore:hover {
+  background: color-mix(in oklch, var(--t-bar), white 5%);
+}
+.cl-term-restore-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+.cl-term-restore .cl-term-state {
+  flex: 0 0 auto;
 }
 .cl-term-lights .y {
   background: oklch(0.82 0.12 85);

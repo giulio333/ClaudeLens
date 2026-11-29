@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import hljs from 'highlight.js/lib/common';
 import { ToolGroup } from './utils';
@@ -9,6 +9,8 @@ import { parseShellCommand, normalizeOutput, promptRows } from './shell';
 import type { PromptLead } from './shell';
 import { PageCopyButton, PageHead } from '../shared/PageHead';
 import { FileKindIcon } from '../files/FileKindIcon';
+import { MinimizedToolWindow, WindowLights } from './ToolWindowControls';
+import { useToolWindowMinimized } from './tool-window-state';
 
 /** Output rows shown before the window asks to be unfolded. Deliberately a clamp
  *  and not an inner vertical scroller: a nested scrollbar inside a transcript
@@ -203,6 +205,8 @@ function TerminalWindow({
   clamped,
   onToggleClamp,
   onExpand,
+  onMinimize,
+  windowRef,
   onClose,
   full,
   diff,
@@ -215,6 +219,8 @@ function TerminalWindow({
   clamped: boolean;
   onToggleClamp?: () => void;
   onExpand?: () => void;
+  onMinimize?: () => void;
+  windowRef?: RefObject<HTMLDivElement | null>;
   onClose?: () => void;
   full?: boolean;
   /** Files the command edited, when Claude Code recorded them (#265). */
@@ -263,13 +269,12 @@ function TerminalWindow({
   }
 
   return (
-    <div className={`cl-term${full ? ' is-full' : ''}${run?.state === 'error' ? ' is-error' : ''}`}>
+    <div
+      ref={windowRef}
+      className={`cl-term${full ? ' is-full' : ''}${run?.state === 'error' ? ' is-error' : ''}`}
+    >
       <div className="cl-term-bar">
-        <span className="cl-term-lights" aria-hidden>
-          <i className="r" />
-          <i className="y" />
-          <i className="g" />
-        </span>
+        <WindowLights onMinimize={onMinimize} onExpand={onExpand} onClose={onClose} />
         <span className="cl-term-title">
           <b>{title}</b>
           {meta && <span className="sep">—</span>}
@@ -277,16 +282,6 @@ function TerminalWindow({
         </span>
         <span className="cl-term-actions">
           {command && <CopyButton text={command} label="Copy command" />}
-          {onExpand && (
-            <IconButton label="Open fullscreen" onClick={onExpand}>
-              <ExpandIcon />
-            </IconButton>
-          )}
-          {onClose && (
-            <IconButton label="Close fullscreen" onClick={onClose}>
-              <CloseIcon />
-            </IconButton>
-          )}
         </span>
       </div>
 
@@ -342,6 +337,7 @@ export function CommandSheet({
   result,
   showCommand,
   showDescription,
+  toolId,
 }: {
   input: Record<string, unknown>;
   result: ToolGroup['result'];
@@ -350,9 +346,11 @@ export function CommandSheet({
   /** The inline tool chip already prints the description in its header, so only
    *  the full-page views put it in the title bar. */
   showDescription: boolean;
+  toolId?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [full, setFull] = useState(false);
+  const [minimized, setMinimized, windowRef] = useToolWindowMinimized(toolId);
 
   const command = showCommand ? readCommand(input) : '';
   const description = typeof input.description === 'string' ? input.description : '';
@@ -366,9 +364,22 @@ export function CommandSheet({
 
   const run: Run = { output, state, totalLines };
 
+  if (minimized) {
+    return (
+      <MinimizedToolWindow
+        windowRef={windowRef}
+        kind="Bash"
+        title={description || title}
+        state={state}
+        onRestore={() => setMinimized(false)}
+      />
+    );
+  }
+
   return (
     <>
       <TerminalWindow
+        windowRef={windowRef}
         title={title}
         meta={meta}
         command={command}
@@ -377,6 +388,7 @@ export function CommandSheet({
         clamped={clamped}
         onToggleClamp={totalLines > OUTPUT_CLAMP ? () => setExpanded(e => !e) : undefined}
         onExpand={command || output ? () => setFull(true) : undefined}
+        onMinimize={() => setMinimized(true)}
       />
       {full && (
         <FullscreenTerminal

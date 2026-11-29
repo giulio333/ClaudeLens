@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, RefObject } from 'react';
 import Markdown from '../../Markdown';
 import { ImageFigure } from '../../ImageFigure';
 import { imageDataUri } from '../../image-src';
@@ -17,7 +17,9 @@ import { resolveLang } from './code-lang';
 import { PageCopyButton, PageHead, ReadingSwitch } from '../shared/PageHead';
 import { FileKindIcon } from '../files/FileKindIcon';
 import { homeRelativePath } from '../shared/projectName';
-import { CopyButton, IconButton, ExpandIcon, CloseIcon, SheetModal } from './CommandBlock';
+import { CopyButton, SheetModal } from './CommandBlock';
+import { MinimizedToolWindow, WindowLights } from './ToolWindowControls';
+import { useToolWindowMinimized } from './tool-window-state';
 import {
   contentRows,
   diffStat,
@@ -211,6 +213,8 @@ function EditorWindow({
   clamped,
   onToggleClamp,
   onExpand,
+  onMinimize,
+  windowRef,
   onClose,
   full,
   preview,
@@ -222,6 +226,8 @@ function EditorWindow({
   clamped: boolean;
   onToggleClamp?: () => void;
   onExpand?: () => void;
+  onMinimize?: () => void;
+  windowRef?: RefObject<HTMLDivElement | null>;
   onClose?: () => void;
   full?: boolean;
   /** Present only when the file is markdown: `on` draws the document instead of
@@ -298,15 +304,12 @@ function EditorWindow({
 
   return (
     <div
+      ref={windowRef}
       className={`cl-term cl-term--file${full ? ' is-full' : ''}${sheet.state === 'error' ? ' is-error' : ''}`}
       style={{ '--tint': tint, '--gutter': `${digits}ch` } as CSSProperties}
     >
       <div className="cl-term-bar">
-        <span className="cl-term-lights" aria-hidden>
-          <i className="r" />
-          <i className="y" />
-          <i className="g" />
-        </span>
+        <WindowLights onMinimize={onMinimize} onExpand={onExpand} onClose={onClose} />
         <span className="cl-term-title">
           <span className="cl-term-kind">{sheet.kind}</span>
           {memory && <span className="cl-term-kind is-memory">memory</span>}
@@ -341,16 +344,6 @@ function EditorWindow({
             </button>
           )}
           {sheet.copyText && <CopyButton text={sheet.copyText} label={sheet.copyLabel} />}
-          {onExpand && (
-            <IconButton label="Open fullscreen" onClick={onExpand}>
-              <ExpandIcon />
-            </IconButton>
-          )}
-          {onClose && (
-            <IconButton label="Close fullscreen" onClick={onClose}>
-              <CloseIcon />
-            </IconButton>
-          )}
         </span>
       </div>
 
@@ -438,13 +431,16 @@ export function FileSheet({
   name,
   input,
   result,
+  toolId,
 }: {
   name: string;
   input: Record<string, unknown>;
   result: ToolGroup['result'];
+  toolId?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [full, setFull] = useState(false);
+  const [minimized, setMinimized, windowRef] = useToolWindowMinimized(toolId);
 
   const kind: FileKind =
     name === 'Read' || name === 'Write' ? name : name === EXIT_PLAN_TOOL ? 'Plan' : 'Edit';
@@ -469,15 +465,29 @@ export function FileSheet({
       ? { on: asDocument, onToggle: () => setAsDocument(d => !d) }
       : undefined;
 
+  if (minimized) {
+    return (
+      <MinimizedToolWindow
+        windowRef={windowRef}
+        kind={kind}
+        title={sheet.path ? fileName(sheet.path) : '(no file)'}
+        state={sheet.state}
+        onRestore={() => setMinimized(false)}
+      />
+    );
+  }
+
   return (
     <>
       <EditorWindow
+        windowRef={windowRef}
         sheet={sheet}
         language={language}
         memory={memory}
         clamped={clamped}
         onToggleClamp={total > clamp ? () => setExpanded(e => !e) : undefined}
         onExpand={total > 0 || sheet.note ? () => setFull(true) : undefined}
+        onMinimize={() => setMinimized(true)}
         preview={preview}
       />
       {full && (

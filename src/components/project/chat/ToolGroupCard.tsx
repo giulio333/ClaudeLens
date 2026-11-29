@@ -67,6 +67,7 @@ export function ToolGroupCard({
     return (
       <div className="cl-tool-window">
         <CommandSheet
+          toolId={use.id}
           input={use.input as Record<string, unknown>}
           result={result}
           showCommand={showDetails}
@@ -82,7 +83,12 @@ export function ToolGroupCard({
   if (!collapsible && hasFileWindow(use.name)) {
     return (
       <div className="cl-tool-window">
-        <FileSheet name={use.name} input={use.input as Record<string, unknown>} result={result} />
+        <FileSheet
+          toolId={use.id}
+          name={use.name}
+          input={use.input as Record<string, unknown>}
+          result={result}
+        />
       </div>
     );
   }
@@ -177,6 +183,7 @@ export function ToolGroupCard({
           {ownsToolBody(use.name) ? (
             <div className="cl-tool-card-section">
               <CommandSheet
+                toolId={use.id}
                 input={use.input as Record<string, unknown>}
                 result={result}
                 showCommand={showDetails}
@@ -186,6 +193,7 @@ export function ToolGroupCard({
           ) : hasFileWindow(use.name) ? (
             <div className="cl-tool-card-section">
               <FileSheet
+                toolId={use.id}
                 name={use.name}
                 input={use.input as Record<string, unknown>}
                 result={result}
