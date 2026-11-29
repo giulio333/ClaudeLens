@@ -162,10 +162,72 @@ it('leaves keys typed into a Lens field, and the space bar, alone', async () => 
   expect(terminal.write).not.toHaveBeenCalled();
 });
 
-it('does not start a CLI when a key is typed into a Lens with no terminal open', () => {
+const registryRead = () =>
+  waitFor(() => expect(client.getQueryData(['live:activeSessions'])).toBeDefined());
+const terminalShown = () =>
+  (document.querySelector('.xterm')?.closest('.flex-1') as HTMLElement | null)?.style.display ===
+  'block';
+// What the CLI prints once its prompt takes a paste.
+const cliReady = () =>
+  act(() => dataListeners.forEach(listener => listener('pty-2', '\x1b[?2004h')));
+
+it('starts the CLI from a key typed into the Lens and pastes what was typed once it is ready', async () => {
+  mount();
+  await registryRead();
+  fireEvent.keyDown(document.body, { key: 'f' });
+  await waitFor(() => expect(terminal.create).toHaveBeenCalledTimes(2));
+  expect(terminalShown()).toBe(true);
+  const xterm = () => document.querySelector('.xterm-helper-textarea')!;
+  for (const key of ['i', 'x', ' ', 't', 'h', 'e', 'Backspace', 'Enter']) {
+    fireEvent.keyDown(xterm(), { key });
+  }
+  expect(terminal.write).not.toHaveBeenCalled();
+  cliReady();
+  await waitFor(() => expect(terminal.write).toHaveBeenCalled());
+  expect(terminal.write).toHaveBeenCalledExactlyOnceWith('pty-2', '\x1b[200~fix th\x1b[201~');
+  // Shown, not chosen: the next session still opens on the Lens.
+  expect(view()).toBeNull();
+});
+
+it('drops the draft when the user goes back to the Lens before the CLI is ready', async () => {
+  mount();
+  await registryRead();
+  fireEvent.keyDown(document.body, { key: 'a' });
+  await waitFor(() => expect(terminal.create).toHaveBeenCalledTimes(2));
+  toggle();
+  cliReady();
+  await act(async () => {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  });
+  expect(terminalShown()).toBe(false);
+  expect(terminal.write).not.toHaveBeenCalled();
+});
+
+it('starts no CLI from the Lens while the session runs elsewhere', async () => {
+  const elsewhere: ActiveSession = {
+    pid: 4242,
+    sessionId: 'session-a',
+    cwd: '/projects/acme',
+    status: 'idle',
+    source: 'registry',
+  };
+  bridge.api.live.getActiveSessions.mockResolvedValue(ok([elsewhere]));
+  mount();
+  await waitFor(() => expect(client.getQueryData(['live:activeSessions'])).toEqual([elsewhere]));
+  fireEvent.keyDown(document.body, { key: 'a' });
+  await act(async () => {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  });
+  expect(terminal.create).not.toHaveBeenCalled();
+});
+
+it('starts no CLI from the Lens before the registry has been read', async () => {
+  bridge.api.live.getActiveSessions.mockReturnValue(new Promise(() => {}));
   mount();
   fireEvent.keyDown(document.body, { key: 'a' });
-  expect(view()).toBeNull();
+  await act(async () => {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  });
   expect(terminal.create).not.toHaveBeenCalled();
 });
 

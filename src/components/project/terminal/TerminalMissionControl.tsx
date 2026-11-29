@@ -38,8 +38,14 @@ import { notesBadge, notesTally } from './session-notes';
 import { BackgroundShells } from './BackgroundShells';
 import { buildBackgroundShells } from './background-shells';
 import { flushSync } from 'react-dom';
-import type { TerminalPromptHandle } from './terminal-prompt';
-import { isViewToggleKey, lensTypedChar, sentPromptIds, VIEW_TOGGLE_LABEL } from './view-keys';
+import type { PromptText, TerminalPromptHandle } from './terminal-prompt';
+import {
+  editLensDraft,
+  isViewToggleKey,
+  lensTypedChar,
+  sentPromptIds,
+  VIEW_TOGGLE_LABEL,
+} from './view-keys';
 import type { InstanceReport } from './terminal-instances';
 
 /**
@@ -456,24 +462,31 @@ export function TerminalMissionControl({
   const terminalPromptRef = useRef<TerminalPromptHandle>(null);
   const promptInsertionRef = useRef<AbortController | null>(null);
   useEffect(() => () => promptInsertionRef.current?.abort(), []);
-  const setView = useCallback((v: View) => {
+  // Only a view the user picks is remembered. Typing at the Lens shows the
+  // terminal without persisting it: otherwise every session opened next would
+  // start on TERMINAL and spawn a CLI just to be read.
+  const showView = useCallback((v: View, persist: boolean) => {
     if (v === 'lens') promptInsertionRef.current?.abort();
     setViewRaw(v);
-    localStorage.setItem('tmc-view', v);
+    if (persist) localStorage.setItem('tmc-view', v);
     if (v === 'terminal') setTerminalMounted(true);
   }, []);
+  const setView = useCallback((v: View) => showView(v, true), [showView]);
   // A switch the user makes slides the new view in from its side. Only
   // these: the Playbook and a jump to a turn need the view on screen in the
   // same frame, and a pane that comes back from parking was never left.
   const [entering, setEntering] = useState<View | null>(null);
+  const slideIn = useCallback((v: View) => {
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    setEntering(still ? null : v);
+  }, []);
   const switchView = useCallback(
     (v: View) => {
       if (v === view) return;
-      const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      setEntering(still ? null : v);
+      slideIn(v);
       setView(v);
     },
-    [view, setView]
+    [view, slideIn, setView]
   );
 
   const [railWidth, setRailWidth] = useState<number>(() => {
@@ -740,25 +753,118 @@ export function TerminalMissionControl({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [active, view, switchView]);
 
+  // Show the terminal and paste `text` into it once its CLI takes a prompt.
+  // A newer delivery, a return to the Lens, an overlay or parking cancels it.
+  const deliverToTerminal = useCallback(async (text: PromptText, reveal: () => void) => {
+    promptInsertionRef.current?.abort();
+    const insertion = new AbortController();
+    promptInsertionRef.current = insertion;
+    try {
+      flushSync(reveal);
+      // Allow the newly visible terminal to fit before focusing it.
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      if (insertion.signal.aborted) throw new Error('Prompt insertion cancelled.');
+      if (!terminalPromptRef.current) throw new Error('The terminal is no longer open.');
+      await terminalPromptRef.current.pastePrompt(text, insertion.signal);
+    } finally {
+      if (promptInsertionRef.current === insertion) promptInsertionRef.current = null;
+    }
+  }, []);
+  const insertPrompt = useCallback(
+    (text: string) =>
+      deliverToTerminal(text, () => {
+        setOverlay(null);
+        setView('terminal');
+      }),
+    [deliverToTerminal, setView]
+  );
+
   // The Lens is read-only, so text typed into it is meant for the CLI: switch
-  // to the terminal and hand it the key. Only with this pane's CLI running —
-  // otherwise a stray key would spawn a `claude --resume`. While the session
-  // waits on a permission or a question the key is dropped: a `1` or a `y`
-  // typed at the Lens must never answer a prompt the user has not seen.
+  // to the terminal and hand it the key. While the session waits on a
+  // permission or a question the key is dropped: a `1` or a `y` typed at the
+  // Lens must never answer a prompt the user has not seen.
   const sessionWaiting = waitingFor !== null;
+  const sessionWaitingRef = useRef(sessionWaiting);
   useEffect(() => {
-    if (!active || view !== 'lens' || overlay || !paneRunning) return;
+    sessionWaitingRef.current = sessionWaiting;
+  }, [sessionWaiting]);
+  // With no CLI in this pane, the key starts one, as the TERMINAL button does —
+  // but only once the registry has been read and does not hold this session: a
+  // CLI running it elsewhere would make this a second `--resume`. A background
+  // job attaches rather than resumes, so its pane is left to the button.
+  const canStartFromLens =
+    !terminalMounted &&
+    !attachJobId &&
+    activeSessions !== undefined &&
+    !activeSessions.some(s => s.sessionId === sessionId);
+  // What the user types while that CLI boots: held here, pasted as a draft
+  // when it is ready (never submitted), dropped if the session turns out to
+  // be waiting on a prompt.
+  const lensDraftRef = useRef<{ text: string } | null>(null);
+  const [drafting, setDrafting] = useState(false);
+  const startFromLens = useCallback(
+    (char: string) => {
+      const draft = { text: char };
+      lensDraftRef.current = draft;
+      deliverToTerminal(
+        () => (sessionWaitingRef.current ? '' : draft.text),
+        () => {
+          setDrafting(true);
+          slideIn('terminal');
+          showView('terminal', false);
+        }
+      )
+        // Nothing to report: the terminal on screen shows why the draft did not land.
+        .catch(() => {})
+        .finally(() => {
+          if (lensDraftRef.current !== draft) return;
+          lensDraftRef.current = null;
+          setDrafting(false);
+        });
+    },
+    [deliverToTerminal, slideIn, showView]
+  );
+  useEffect(() => {
+    if (!active || view !== 'lens' || overlay || !(paneRunning || canStartFromLens)) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       const char = lensTypedChar(e, e.target);
       if (!char) return;
       e.preventDefault();
+      if (!paneRunning) {
+        startFromLens(char);
+        return;
+      }
       switchView('terminal');
       if (!sessionWaiting) terminalPromptRef.current?.typeText(char);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [active, view, overlay, paneRunning, sessionWaiting, switchView]);
+  }, [
+    active,
+    view,
+    overlay,
+    paneRunning,
+    canStartFromLens,
+    sessionWaiting,
+    switchView,
+    startFromLens,
+  ]);
+  // Capture phase, ahead of xterm, which takes the key once its pane runs.
+  // `stopPropagation` only: the ⌘J listener on the same window still hears it.
+  useEffect(() => {
+    if (!drafting) return;
+    const onKey = (e: KeyboardEvent) => {
+      const draft = lensDraftRef.current;
+      const next = draft && editLensDraft(draft.text, e, e.target);
+      if (next === null || !draft) return;
+      e.preventDefault();
+      e.stopPropagation();
+      draft.text = next;
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [drafting]);
 
   // Back to the Lens once a prompt sent from the terminal lands in the
   // transcript. It takes both: an Enter in the terminal shortly before, and a
@@ -845,25 +951,6 @@ export function TerminalMissionControl({
   const endEnter = (e: React.AnimationEvent) => {
     if (e.target === e.currentTarget) setEntering(null);
   };
-
-  async function insertPrompt(text: string) {
-    promptInsertionRef.current?.abort();
-    const insertion = new AbortController();
-    promptInsertionRef.current = insertion;
-    try {
-      flushSync(() => {
-        setOverlay(null);
-        setView('terminal');
-      });
-      // Allow the newly visible terminal to fit before focusing it.
-      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-      if (insertion.signal.aborted) throw new Error('Prompt insertion cancelled.');
-      if (!terminalPromptRef.current) throw new Error('The terminal is no longer open.');
-      await terminalPromptRef.current.pastePrompt(text, insertion.signal);
-    } finally {
-      if (promptInsertionRef.current === insertion) promptInsertionRef.current = null;
-    }
-  }
 
   return (
     // When TERMINAL is active the view paints the terminal's own surface color so

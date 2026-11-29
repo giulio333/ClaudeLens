@@ -61,6 +61,18 @@ describe('terminal prompt insertion with the real xterm parser', () => {
     expect(data).toEqual(['\x1b[200~Check status\x1b[201~']);
   });
 
+  it('reads a draft given as a function when it pastes, and pastes nothing for an empty one', async () => {
+    controller.setState('running');
+    let draft = 'fi';
+    const pasted = controller.pastePrompt(() => draft);
+    draft = 'fix it';
+    await write('\x1b[?2004h');
+    await pasted;
+    expect(data).toEqual(['\x1b[200~fix it\x1b[201~']);
+    await controller.pastePrompt(() => '');
+    expect(data).toHaveLength(1);
+  });
+
   it('times out even a single line without submitting anything later', async () => {
     vi.useFakeTimers();
     controller.setState('running');

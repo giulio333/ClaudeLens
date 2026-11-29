@@ -39,6 +39,22 @@ export function lensTypedChar(e: Key, target: EventTarget | null): string | null
   return e.key;
 }
 
+/** The text typed at the Lens after a key there started the CLI, while the CLI
+ *  boots: what a key makes of the draft, or null when the key is not the
+ *  draft's (a shortcut, or a field elsewhere on screen). Every other key is
+ *  held back, Enter included: nothing may reach a CLI whose screen the user has
+ *  not seen yet. Space is text here — the Lens is no longer being read. */
+export function editLensDraft(draft: string, e: Key, target: EventTarget | null): string | null {
+  if (e.metaKey || (e.ctrlKey && !e.altKey)) return null;
+  const el = target as Element | null;
+  // xterm's own input is a textarea: once the pane runs, the key lands there.
+  if (el && typeof el.closest === 'function' && el.closest(KEYED) && !el.closest('.xterm'))
+    return null;
+  if (e.key === 'Backspace') return [...draft].slice(0, -1).join('');
+  if (!e.isComposing && [...e.key].length === 1) return draft + e.key;
+  return draft;
+}
+
 /** The prompts the user sent in a session, by uuid: user rows that are neither
  *  a harness notice, a message from elsewhere, nor a built-in `/command` (a
  *  skill is a prompt). A new id here is what "the message went out" means — a
