@@ -46,7 +46,8 @@ export interface WhatsNewHighlight {
     | 'detail-page'
     | 'pages-panel'
     | 'compaction'
-    | 'pasted';
+    | 'pasted'
+    | 'tool-windows';
 }
 
 export interface WhatsNewRelease {
@@ -55,6 +56,25 @@ export interface WhatsNewRelease {
 }
 
 export const WHATS_NEW: WhatsNewRelease[] = [
+  {
+    version: '2.2.47',
+    highlights: [
+      {
+        title: 'Smaller tool windows',
+        description:
+          'Minimize individual command and file windows with the yellow light, and use the green light to open them fullscreen.',
+        where: 'Lens · Full mode · command and file windows',
+        visual: 'tool-windows',
+      },
+      {
+        title: 'Start writing from the Lens',
+        description:
+          'Typing in the Lens can start the session’s terminal and keeps your text as an editable draft until it is ready, without sending it.',
+        where: 'Mission Control · Lens',
+        visual: 'view-switch',
+      },
+    ],
+  },
   {
     version: '2.2.46',
     highlights: [

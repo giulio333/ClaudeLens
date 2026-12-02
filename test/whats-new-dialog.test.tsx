@@ -59,6 +59,7 @@ const AUTHORED: WhatsNewRelease = {
     { title: 'Pages', description: 'Published.', visual: 'pages-panel' },
     { title: 'A compaction', description: 'And its summary.', visual: 'compaction' },
     { title: 'A paste', description: 'Apart from the prompt.', visual: 'pasted' },
+    { title: 'Tool windows', description: 'Fold and expand.', visual: 'tool-windows' },
   ],
 };
 

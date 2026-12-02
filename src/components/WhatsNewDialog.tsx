@@ -21,6 +21,7 @@ import {
   type WhatsNewRelease,
 } from '../data/whats-new';
 import { MessageBubble } from './project/chat/MessageBubble';
+import { CommandSheet } from './project/chat/CommandBlock';
 import { LiveTurn } from './project/chat/LiveTurn';
 import { PromptPlaybookPanel } from './project/chat/PromptPlaybook';
 import { ContextRail } from './project/chat/ContextRail';
@@ -1995,6 +1996,24 @@ function PastedVisual(): ReactNode {
   return <TranscriptFrame turns={PASTED_TURNS} />;
 }
 
+function ToolWindowsVisual(): ReactNode {
+  return (
+    <div className="cl-whatsnew-frame">
+      <CommandSheet
+        input={{ command: 'printf "ready\\n"', description: 'Check readiness' }}
+        result={{
+          type: 'tool_result',
+          toolUseId: 'wn-tool-window',
+          content: 'ready',
+          isError: false,
+        }}
+        showCommand
+        showDescription
+      />
+    </div>
+  );
+}
+
 const VISUALS: Record<NonNullable<WhatsNewHighlight['visual']>, () => ReactNode> = {
   'cross-session-message': CrossSessionMessageVisual,
   'prompt-playbook': PromptPlaybookVisual,
@@ -2028,6 +2047,7 @@ const VISUALS: Record<NonNullable<WhatsNewHighlight['visual']>, () => ReactNode>
   'pages-panel': PagesPanelVisual,
   compaction: CompactionVisual,
   pasted: PastedVisual,
+  'tool-windows': ToolWindowsVisual,
 };
 
 /** The sections of the release on screen — the card's own children, never the
