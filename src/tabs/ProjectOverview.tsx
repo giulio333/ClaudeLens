@@ -730,6 +730,9 @@ export default function ProjectOverview() {
             key={view.resumeSession?.filename ?? 'new'}
             project={view.project}
             resumeSession={view.resumeSession}
+            onOpenChat={session =>
+              setView({ type: 'new-chat', project: view.project, resumeSession: session })
+            }
             onBack={() => setView({ type: 'sessions', project: view.project })}
           />
         );
