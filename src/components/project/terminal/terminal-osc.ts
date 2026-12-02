@@ -52,6 +52,7 @@ export function parseOsc52(data: string): Osc52 {
   }
   try {
     const binary = atob(payload);
+    if (binary.length > OSC52_MAX_BYTES) return ignore('too-large');
     const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
     return { kind: 'copy', text: new TextDecoder('utf-8', { fatal: true }).decode(bytes) };
   } catch {

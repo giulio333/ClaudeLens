@@ -38,6 +38,13 @@ describe('parseOsc52', () => {
     const big = 'A'.repeat(Math.ceil(OSC52_MAX_BYTES / 3) * 4 + 4);
     expect(parseOsc52(`c;${big}`)).toEqual({ kind: 'ignore', reason: 'too-large' });
   });
+
+  it('enforces the decoded byte limit when base64 lengths match', () => {
+    const text = 'a'.repeat(OSC52_MAX_BYTES);
+    expect(parseOsc52(`c;${b64(text)}`)).toEqual({ kind: 'copy', text });
+    expect(parseOsc52(`c;${b64(`${text}a`)}`)).toEqual({ kind: 'ignore', reason: 'too-large' });
+    expect(parseOsc52(`c;${b64(`${text}aa`)}`)).toEqual({ kind: 'ignore', reason: 'too-large' });
+  });
 });
 
 describe("the pane's hyperlinks", () => {
