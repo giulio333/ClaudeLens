@@ -456,10 +456,12 @@ export function MissionRail({
   onLocateTurn,
   onOpenExchange,
   onUsePrompt,
+  usePromptHint = 'Open Terminal and add to its input without sending',
   onOpenFile,
   onOpenMemory,
   openFile,
   showVitals = true,
+  sdkStatus,
   remote,
 }: {
   hash: string;
@@ -491,6 +493,7 @@ export function MissionRail({
    *  instead. */
   onOpenExchange?: (msgId: string) => void;
   onUsePrompt: (text: string) => Promise<void>;
+  usePromptHint?: string;
   /** Open a project file (path relative to `realPath`) in the frame's wide
    *  overlay. Unset — a remote pane — the files panel is not offered: the
    *  host's folder is often the same path as a local one. */
@@ -510,6 +513,8 @@ export function MissionRail({
    *  has no pill, so there the line stays and this rail remains the only place
    *  any of the three is stated. */
   showVitals?: boolean;
+  /** The SDK runner reports active turns outside the CLI session registry. */
+  sdkStatus?: 'busy' | 'waiting';
   /** A session read from another machine (#294): the transcript, the status
    *  and the spend come from here, and nothing about the project is read on
    *  this machine — tasks, teams, memory, sub-agents, definitions, the
@@ -611,8 +616,8 @@ export function MissionRail({
     () =>
       remote
         ? (remote.status ?? undefined)
-        : activeSessions?.find(s => s.sessionId === sessionId)?.status,
-    [remote, activeSessions, sessionId]
+        : (sdkStatus ?? activeSessions?.find(s => s.sessionId === sessionId)?.status),
+    [remote, activeSessions, sessionId, sdkStatus]
   );
 
   // Agent teams — scoped to the focused session (a team is launched inside one
@@ -899,7 +904,7 @@ export function MissionRail({
   };
 
   return (
-    <aside style={railWrap}>
+    <aside aria-label="Mission Control" style={railWrap}>
       {/* drag-to-resize handle on the left edge */}
       <div
         role="separator"
@@ -1272,7 +1277,7 @@ export function MissionRail({
           sessionId={sessionId}
           onClose={closeNotes}
           onUse={onUsePrompt}
-          useHint="Open Terminal and add to its input without sending"
+          useHint={usePromptHint}
         />
       )}
       {playbookOpen && (
@@ -1284,7 +1289,7 @@ export function MissionRail({
           onClose={closePlaybook}
           onUse={onUsePrompt}
           railTitled
-          useHint="Open Terminal and add to its input without sending"
+          useHint={usePromptHint}
         />
       )}
       <div
