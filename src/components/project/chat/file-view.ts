@@ -33,11 +33,7 @@ export interface FileRow {
 
 /** Tools the editor window draws. `MultiEdit` is not one of them: it went away
  *  with Claude Code 2.x and its input is a list of edits, not one. */
-export const FILE_TOOLS = new Set(['Read', 'Write', 'Edit']);
-
-export function isFileTool(name: string): boolean {
-  return FILE_TOOLS.has(name);
-}
+const FILE_TOOLS = new Set(['Read', 'Write', 'Edit']);
 
 /** The calls drawn as an editor window: the file tools, and the plan an
  *  `ExitPlanMode` presented — a markdown document, though not a file the call

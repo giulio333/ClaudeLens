@@ -1031,33 +1031,7 @@ export const TOOL_TINT: Record<string, string> = {
   Skill: 'var(--cl-warn)',
 };
 
-export const MEMORY_TYPE_STYLE: Record<MemoryType, { badge: string; label: string }> = {
-  user: { badge: 'bg-blue-950/20 text-blue-400 border border-blue-700/40', label: 'User' },
-  feedback: {
-    badge: 'bg-amber-950/20 text-amber-400 border border-amber-700/40',
-    label: 'Feedback',
-  },
-  project: {
-    badge: 'bg-emerald-950/20 text-emerald-400 border border-emerald-700/40',
-    label: 'Project',
-  },
-  reference: {
-    badge: 'bg-violet-950/20 text-violet-400 border border-violet-700/40',
-    label: 'Reference',
-  },
-};
-
-/** Mono tag + data tint per memory type, for the dense surfaces (Mission
- *  Control's MEMORY block) where the Tailwind badge above is too heavy. The
- *  hues mirror `MEMORY_TYPE_STYLE` on the brand tokens — an encoding of a data
- *  dimension, like `modelColor`, not a new accent. */
-export const MEMORY_TYPE_TAG: Record<MemoryType, string> = {
-  user: 'USER',
-  feedback: 'FDBK',
-  project: 'PROJ',
-  reference: 'REF',
-};
-
+/** Data tint per memory type, shared by transcript and file views. */
 export const MEMORY_TYPE_TINT: Record<MemoryType, string> = {
   user: 'var(--cl-cyan)',
   feedback: 'var(--cl-warn)',
@@ -1361,17 +1335,6 @@ export function resolveToolIcon(name: string, input: Record<string, unknown>): s
 export function toolMonogram(name: string): string {
   const seg = name.includes(':') ? name.split(':').pop()! : name;
   return (seg.match(/[A-Za-z]/)?.[0] ?? '#').toUpperCase();
-}
-
-// Rimuove i prefissi riga "     1→" dall'output di Read
-export function stripLineNumbers(text: string): string {
-  return text
-    .split('\n')
-    .map(line => {
-      const m = line.match(/^\s*\d+→(.*)$/);
-      return m ? m[1] : line;
-    })
-    .join('\n');
 }
 
 // Estrae l'estensione per il chip lingua

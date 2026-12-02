@@ -151,12 +151,12 @@ describe('CommandSheet', () => {
     expect(document.querySelector('.cl-term-modal')).toBeNull();
   });
 
-  it('says a command is still running instead of showing an empty output frame', () => {
+  it('marks a missing result as pending without claiming the command is running', () => {
     const { container } = render(
       <CommandSheet input={{ command: 'sleep 5' }} result={null} showCommand showDescription />
     );
-    expect(screen.getByText('still running — no result recorded yet')).toBeTruthy();
-    expect(container.querySelector('.cl-term-state')?.textContent).toContain('running');
+    expect(screen.getByText('no result recorded yet')).toBeTruthy();
+    expect(container.querySelector('.cl-term-state')?.textContent).toBe('Pending');
   });
 });
 

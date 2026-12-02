@@ -1150,14 +1150,6 @@ export function useSetNotifyPref() {
   });
 }
 
-export function useProjectCost(hash: string | null) {
-  return useQuery({
-    queryKey: ['cost:project', hash],
-    queryFn: () => unwrap(window.electronAPI.cost.getByProject(hash!)),
-    enabled: hash !== null,
-  });
-}
-
 // The transcript `.jsonl` is read through the Agent SDK on every `data:changed`,
 // but the live terminal is appending/rewriting that same file continuously.
 // Reading mid-write occasionally yields an empty array, which would clobber an
@@ -1277,14 +1269,6 @@ export function useSessionActivity() {
     queryKey: ['live:sessionActivity'],
     queryFn: () => unwrap(window.electronAPI.live.getActivity()),
     refetchInterval: 15000,
-  });
-}
-
-export function useCreateTopic(hash: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: TopicInput) => unwrap(window.electronAPI.memory.createTopic(hash, input)),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['memory:project', hash] }),
   });
 }
 

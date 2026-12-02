@@ -50,12 +50,6 @@ export const HIGHLIGHT_COLORS: Array<{ key: HighlightColor; label: string; css: 
   { key: 'pink', label: 'Pink', css: 'rgba(208, 112, 152, 0.34)' },
 ];
 
-export const DEFAULT_HIGHLIGHT_COLOR: HighlightColor = 'amber';
-
-export function highlightCss(color: HighlightColor): string {
-  return (HIGHLIGHT_COLORS.find(c => c.key === color) ?? HIGHLIGHT_COLORS[0]).css;
-}
-
 /** DOM data-attribute value identifying a highlightable block. */
 export function blockKey(messageUuid: string, blockIndex: number): string {
   return `${messageUuid}:${blockIndex}`;

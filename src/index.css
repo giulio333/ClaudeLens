@@ -2348,7 +2348,7 @@ body {
   max-width: 70vw;
 }
 /* Titolo "fluid": va a capo invece di troncare; il font-size è impostato inline
-   in base alla lunghezza (vedi fluidTitleSize in MarkdownDocView). */
+   in base alla lunghezza (vedi fluidTitleSize in entityOptions). */
 .cl-h-name.fluid {
   align-items: flex-end;
   flex-wrap: wrap;

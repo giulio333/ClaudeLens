@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import hljs from 'highlight.js/lib/common';
-import { ParsedMemory, MEMORY_TYPE_STYLE } from './utils';
 import { resolveLang } from './code-lang';
 
 /** TopBar badge shown when the session is currently live in a terminal
@@ -147,43 +146,6 @@ export function CodeBlock({
           <code className="hljs">{code}</code>
         )}
       </pre>
-    </div>
-  );
-}
-
-export function MemoryPreviewCard({ parsed }: { parsed: ParsedMemory }) {
-  const style = MEMORY_TYPE_STYLE[parsed.type] ?? MEMORY_TYPE_STYLE.user;
-  return (
-    <div
-      className="border border-[var(--cl-violet)] bg-[var(--cl-paper-3)] overflow-hidden"
-      style={{ borderRadius: '2px' }}
-    >
-      <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-[var(--cl-violet)]/60 bg-[var(--cl-paper-2)]/90">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[13px] font-semibold text-[var(--cl-ink-2)]">
-              {parsed.name || '—'}
-            </span>
-            <span
-              className={`text-[10px] font-semibold px-1.5 py-0.5 uppercase tracking-wide ${style.badge}`}
-              style={{ borderRadius: '2px' }}
-            >
-              {style.label}
-            </span>
-          </div>
-          {parsed.description && (
-            <p className="text-[11px] text-[var(--cl-ink-3)] mt-0.5">{parsed.description}</p>
-          )}
-        </div>
-        <span className="text-base shrink-0">🧠</span>
-      </div>
-      {parsed.body && (
-        <div className="px-4 py-3">
-          <pre className="text-[12px] text-[var(--cl-ink-3)] whitespace-pre-wrap break-words font-sans leading-relaxed">
-            {parsed.body}
-          </pre>
-        </div>
-      )}
     </div>
   );
 }

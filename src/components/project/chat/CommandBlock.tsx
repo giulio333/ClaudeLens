@@ -213,7 +213,7 @@ function TerminalWindow({
   const shown = clamped ? output.split('\n').slice(0, OUTPUT_CLAMP).join('\n') : output;
   const status =
     run?.state === 'pending'
-      ? 'running'
+      ? 'Pending'
       : totalLines > 0
         ? `${totalLines} ${totalLines === 1 ? 'line' : 'lines'}`
         : 'no output';
@@ -229,9 +229,7 @@ function TerminalWindow({
             </div>
           ) : (
             <div className="cl-term-note">
-              {run.state === 'pending'
-                ? 'still running — no result recorded yet'
-                : 'completed with no output'}
+              {run.state === 'pending' ? 'no result recorded yet' : 'completed with no output'}
             </div>
           ))}
       </div>
@@ -404,7 +402,7 @@ export function TerminalPage({
   const totalLines = output ? output.split('\n').length : 0;
   const status =
     state === 'pending'
-      ? 'running'
+      ? 'Pending'
       : state === 'error'
         ? `failed · ${lineLabel(totalLines)}`
         : totalLines > 0

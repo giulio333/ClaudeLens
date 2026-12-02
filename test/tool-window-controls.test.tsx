@@ -3,8 +3,12 @@
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { CommandBlock, CommandSheet } from '../src/components/project/chat/CommandBlock';
-import { FileSheet } from '../src/components/project/chat/FileWindow';
+import {
+  CommandBlock,
+  CommandSheet,
+  TerminalPage,
+} from '../src/components/project/chat/CommandBlock';
+import { FileSheet, FileToolPage } from '../src/components/project/chat/FileWindow';
 import { ToolWindowStateProvider } from '../src/components/project/chat/ToolWindowStateProvider';
 import { ToolGroupCard } from '../src/components/project/chat/ToolGroupCard';
 import type { ToolGroup } from '../src/components/project/chat/utils';
@@ -46,6 +50,17 @@ function Window({
 }
 
 describe.each(['command', 'file'])('%s window controls', kind => {
+  it('keeps missing results pending inline and fullscreen', () => {
+    const { container } = render(
+      <StrictMode>
+        <Window kind={kind} outcome={null} />
+      </StrictMode>
+    );
+    expect(container.querySelector('.cl-term-state')?.textContent).toBe('Pending');
+    fireEvent.click(screen.getByRole('button', { name: 'Open fullscreen' }));
+    expect(screen.getByRole('dialog').querySelector('.cl-term-state')?.textContent).toBe('Pending');
+    expect(container.textContent).not.toContain('still running');
+  });
   it('minimises to a status row and restores the same content', () => {
     const { container } = render(
       <StrictMode>
@@ -115,6 +130,21 @@ describe.each(['command', 'file'])('%s window controls', kind => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(container.querySelector('.cl-term-body')).toBeTruthy();
   });
+});
+
+it.each(['command', 'file'])('shows a missing %s result as pending in the detail page', kind => {
+  const { container } = render(
+    <StrictMode>
+      {kind === 'command' ? (
+        <TerminalPage input={{ command: 'echo done' }} result={null} />
+      ) : (
+        <FileToolPage name="Read" input={{ file_path: '/example/sample.ts' }} result={null} />
+      )}
+    </StrictMode>
+  );
+  expect(container.querySelector('.cl-fview-foot')?.textContent).toContain('Pending');
+  expect(container.textContent).toContain('no result recorded yet');
+  expect(container.textContent).not.toContain('running');
 });
 
 it('never hides the command being reviewed for approval', () => {

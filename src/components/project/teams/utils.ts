@@ -84,11 +84,6 @@ export function eventTime(timestamp: number): string {
   return new Date(timestamp).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 }
 
-/** Minutes since `epochMs`, for the "quiet Nm" stuck-team signal. */
-export function minutesSince(epochMs: number): number {
-  return Math.max(0, Math.floor((Date.now() - epochMs) / 60_000));
-}
-
 /** Compact token count ('3.7m', '52k', '980') on the shared formatTokens
  *  scale, so list, swimlanes, rail and detail all round the same way. */
 export function fmtTokens(n: number): string {

@@ -102,8 +102,7 @@ function readBody(state: Sheet['state'], resultText: string, images?: ChatImage[
       copyLabel: '',
     };
   }
-  // Pending: an empty file, so the body says it is still running. Error: no
-  // rows at all, so the message prints as it is.
+  // Pending: no recorded rows yet. Error: no rows at all, so the message prints as it is.
   const rows = state === 'ok' ? numberedRows(resultText) : state === 'pending' ? [] : null;
   const range = rows ? lineRange(rows) : null;
   return {
@@ -199,7 +198,7 @@ function buildSheet(
       : kind === 'Write'
         ? writeBody(state, input, resultText)
         : editBody(state, input, result, resultText);
-  const status = state === 'pending' ? 'running' : state === 'error' ? 'error' : body.status;
+  const status = state === 'pending' ? 'Pending' : state === 'error' ? 'error' : body.status;
   return { kind, path, dir: path ? shortDir(path) : '', state, ...body, status };
 }
 
@@ -281,7 +280,7 @@ function EditorWindow({
       )}
       {sheet.rows && sheet.rows.length === 0 && sheet.state !== 'error' && (
         <div className="cl-term-note">
-          {sheet.state === 'pending' ? 'still running — no result recorded yet' : 'empty file'}
+          {sheet.state === 'pending' ? 'no result recorded yet' : 'empty file'}
         </div>
       )}
       {sheet.note && (

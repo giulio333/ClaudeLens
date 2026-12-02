@@ -186,12 +186,10 @@ describe('a Read', () => {
     expect(container.querySelectorAll('.cl-file-row')).toHaveLength(40);
   });
 
-  it('says it is still running when no result has landed', () => {
+  it('marks a missing result as pending without claiming the file tool is running', () => {
     const { container } = mount(transcript('Read', { file_path: '/p/a.txt' }));
-    expect(container.querySelector('.cl-term-state')?.textContent).toBe('running');
-    expect(container.querySelector('.cl-term-note')?.textContent).toBe(
-      'still running — no result recorded yet'
-    );
+    expect(container.querySelector('.cl-term-state')?.textContent).toBe('Pending');
+    expect(container.querySelector('.cl-term-note')?.textContent).toBe('no result recorded yet');
     expect(container.querySelector('.cl-term-state')?.classList.contains('is-pending')).toBe(true);
   });
 });
