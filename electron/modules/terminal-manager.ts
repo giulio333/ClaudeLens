@@ -18,6 +18,7 @@ import { randomUUID } from 'crypto';
 import { existsSync } from 'fs';
 import { win32 as pathWin32 } from 'path';
 import type { IPty } from 'node-pty';
+import { readActiveSessions } from './sessions-registry-reader';
 
 export interface TerminalCallbacks {
   /** Raw output bytes (already utf8 strings) to feed straight into xterm. */
@@ -90,6 +91,26 @@ export function resolveClaudeCommand(
 }
 
 const terminals = new Map<string, IPty>();
+const resumedSessions = new Set<string>();
+
+/** Reserve the session through PTY exit, including startup before the CLI registers. */
+export async function reserveTerminalResume(sessionId: string): Promise<() => void> {
+  const alreadyOpen =
+    'This session is already running in a terminal. Close it there before retrying.';
+  if (resumedSessions.has(sessionId)) throw new Error(alreadyOpen);
+  resumedSessions.add(sessionId);
+  const release = () => {
+    resumedSessions.delete(sessionId);
+  };
+  try {
+    const active = await readActiveSessions();
+    if (active.some(session => session.sessionId === sessionId)) throw new Error(alreadyOpen);
+    return release;
+  } catch (error) {
+    release();
+    throw error;
+  }
+}
 
 // `process.env` values can be undefined; node-pty wants a string-only record.
 function cleanEnv(env: NodeJS.ProcessEnv): Record<string, string> {

@@ -121,13 +121,13 @@ it('opens Terminal from Lens, waits for CLI readiness and pastes once without su
   await screen.findByText('Review');
   expect(terminal.create).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Use' }));
-  await waitFor(() => expect(terminal.create).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(terminal.create).toHaveBeenCalledTimes(1));
   expect(localStorage.getItem('tmc-view')).toBe('terminal');
   expect(terminal.write).not.toHaveBeenCalled();
-  act(() => dataListeners.forEach(listener => listener('pty-2', '\x1b[?2004h')));
+  act(() => dataListeners.forEach(listener => listener('pty-1', '\x1b[?2004h')));
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Prompt Playbook' })).toBeNull());
   expect(terminal.write).toHaveBeenCalledExactlyOnceWith(
-    'pty-2',
+    'pty-1',
     '\x1b[200~Check the changes.\rPreserve existing behavior.\x1b[201~'
   );
   expect(bridge.api.sessions.sendMessage).not.toHaveBeenCalled();
@@ -139,7 +139,7 @@ it('cancels insertion if the session view closes before the terminal is ready', 
   fireEvent.click(screen.getByRole('button', { name: 'Playbook' }));
   await screen.findByText('Review');
   fireEvent.click(screen.getByRole('button', { name: 'Use' }));
-  await waitFor(() => expect(terminal.create).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(terminal.create).toHaveBeenCalledTimes(1));
   unmount();
   await act(async () => {
     await new Promise(resolve => requestAnimationFrame(resolve));
@@ -161,7 +161,7 @@ it.each(['before the frame', 'while waiting for readiness'])(
       });
     }
     fireEvent.click(screen.getByRole('button', { name: 'Lens' }));
-    act(() => dataListeners.forEach(listener => listener('pty-2', '\x1b[?2004h')));
+    act(() => dataListeners.forEach(listener => listener('pty-1', '\x1b[?2004h')));
     await act(async () => {
       await new Promise(resolve => requestAnimationFrame(resolve));
     });
@@ -185,10 +185,10 @@ it('supersedes an earlier insertion when the playbook is closed and reopened', a
   await act(async () => {
     await new Promise(resolve => requestAnimationFrame(resolve));
   });
-  act(() => dataListeners.forEach(listener => listener('pty-2', '\x1b[?2004h')));
+  act(() => dataListeners.forEach(listener => listener('pty-1', '\x1b[?2004h')));
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Prompt Playbook' })).toBeNull());
   expect(terminal.write).toHaveBeenCalledExactlyOnceWith(
-    'pty-2',
+    'pty-1',
     '\x1b[200~Check the changes.\rPreserve existing behavior.\x1b[201~'
   );
 });

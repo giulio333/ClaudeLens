@@ -123,6 +123,7 @@ import {
   resizeTerminal,
   killTerminal,
   disposeAllTerminals,
+  reserveTerminalResume,
   resolveClaudeCommand,
 } from './modules/terminal-manager';
 import {
@@ -2324,6 +2325,7 @@ ipcMain.handle(
       rows?: number;
     }
   ) => {
+    let releaseResume: (() => void) | undefined;
     try {
       const { existsSync, statSync } = await import('fs');
       const cwd = opts?.cwd;
@@ -2339,6 +2341,9 @@ ipcMain.handle(
       // before it reaches the shell since attach passes it as a CLI arg.
       if (opts.attachJobId && !/^[a-zA-Z0-9_-]{1,64}$/.test(opts.attachJobId)) {
         return err(new Error('Invalid agent id.'));
+      }
+      if (opts.resumeSessionId && !opts.attachJobId) {
+        releaseResume = await reserveTerminalResume(opts.resumeSessionId);
       }
 
       // Mutual exclusion: a terminal `claude --resume` and the SDK chat must not
@@ -2378,11 +2383,15 @@ ipcMain.handle(
         },
         {
           onData: data => send('terminal:data', id, data),
-          onExit: exitCode => send('terminal:exit', id, exitCode),
+          onExit: exitCode => {
+            releaseResume?.();
+            send('terminal:exit', id, exitCode);
+          },
         }
       );
       return ok({ id, pid });
     } catch (e) {
+      releaseResume?.();
       return err(e);
     }
   }

@@ -144,8 +144,9 @@ function wrap(node: React.ReactNode) {
 async function open(project: typeof ACME, resumeSessionId?: string) {
   const before = create.mock.calls.length;
   act(() => nav.navigate({ type: 'terminal', project, resumeSessionId }));
-  await waitFor(() => expect(create.mock.calls.length).toBe(before + 2));
-  const survivor = `pty-${before + 2}`;
+  const calls = before + (resumeSessionId ? 1 : 2);
+  await waitFor(() => expect(create.mock.calls.length).toBe(calls));
+  const survivor = `pty-${calls}`;
   await waitFor(() =>
     expect(nav.state.instances.find(i => i.id === nav.state.currentId)?.report.termStatus).toBe(
       'running'
@@ -185,7 +186,7 @@ it('restores a parked session opened again from anywhere, instead of resuming it
   const first = await open(ACME, 'session-a');
   act(() => nav.park());
   act(() => nav.navigate({ type: 'terminal', project: ACME, resumeSessionId: 'session-a' }));
-  expect(create).toHaveBeenCalledTimes(2);
+  expect(create).toHaveBeenCalledTimes(1);
   expect(kill).not.toHaveBeenCalledWith(first);
 });
 

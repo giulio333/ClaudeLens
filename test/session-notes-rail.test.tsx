@@ -199,11 +199,11 @@ it('puts a line into the terminal input without sending it', async () => {
   fireEvent.click(await screen.findByRole('button', { name: /^Notes/ }));
   const panel = await screen.findByRole('region', { name: 'Session notes' });
   fireEvent.click(await within(panel).findByRole('button', { name: '→ prompt' }));
-  await waitFor(() => expect(terminal.create).toHaveBeenCalledTimes(2));
-  act(() => dataListeners.forEach(listener => listener('pty-2', '\x1b[?2004h')));
+  await waitFor(() => expect(terminal.create).toHaveBeenCalledTimes(1));
+  act(() => dataListeners.forEach(listener => listener('pty-1', '\x1b[?2004h')));
   await waitFor(() =>
     expect(terminal.write).toHaveBeenCalledExactlyOnceWith(
-      'pty-2',
+      'pty-1',
       '\x1b[200~Rename ctxDanger\x1b[201~'
     )
   );

@@ -169,13 +169,13 @@ const terminalShown = () =>
   'block';
 // What the CLI prints once its prompt takes a paste.
 const cliReady = () =>
-  act(() => dataListeners.forEach(listener => listener('pty-2', '\x1b[?2004h')));
+  act(() => dataListeners.forEach(listener => listener('pty-1', '\x1b[?2004h')));
 
 it('starts the CLI from a key typed into the Lens and pastes what was typed once it is ready', async () => {
   mount();
   await registryRead();
   fireEvent.keyDown(document.body, { key: 'f' });
-  await waitFor(() => expect(terminal.create).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(terminal.create).toHaveBeenCalledTimes(1));
   expect(terminalShown()).toBe(true);
   const xterm = () => document.querySelector('.xterm-helper-textarea')!;
   for (const key of ['i', 'x', ' ', 't', 'h', 'e', 'Backspace', 'Enter']) {
@@ -184,7 +184,7 @@ it('starts the CLI from a key typed into the Lens and pastes what was typed once
   expect(terminal.write).not.toHaveBeenCalled();
   cliReady();
   await waitFor(() => expect(terminal.write).toHaveBeenCalled());
-  expect(terminal.write).toHaveBeenCalledExactlyOnceWith('pty-2', '\x1b[200~fix th\x1b[201~');
+  expect(terminal.write).toHaveBeenCalledExactlyOnceWith('pty-1', '\x1b[200~fix th\x1b[201~');
   // Shown, not chosen: the next session still opens on the Lens.
   expect(view()).toBeNull();
 });
@@ -193,7 +193,7 @@ it('drops the draft when the user goes back to the Lens before the CLI is ready'
   mount();
   await registryRead();
   fireEvent.keyDown(document.body, { key: 'a' });
-  await waitFor(() => expect(terminal.create).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(terminal.create).toHaveBeenCalledTimes(1));
   toggle();
   cliReady();
   await act(async () => {
@@ -229,6 +229,20 @@ it('starts no CLI from the Lens before the registry has been read', async () => 
     await new Promise(resolve => requestAnimationFrame(resolve));
   });
   expect(terminal.create).not.toHaveBeenCalled();
+});
+
+it('retries the same session when the main process refused to resume it', async () => {
+  terminal.create.mockResolvedValueOnce({
+    data: null,
+    error: 'This session is already running in a terminal.',
+  });
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Terminal' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  expect(terminal.create).toHaveBeenCalledTimes(2);
+  for (const [options] of terminal.create.mock.calls) {
+    expect(options).toMatchObject({ resumeSessionId: 'session-a' });
+  }
 });
 
 const prompt = (uuid: string, text: string): ChatMessage => ({
