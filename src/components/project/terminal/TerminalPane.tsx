@@ -126,6 +126,7 @@ export function TerminalPane({
   // Only this pane's own outcome clears it — never a stale create's (StrictMode
   // rehearsal), which may resolve after the surviving create has started.
   const creatingRef = useRef(false);
+  const attemptedResumeRef = useRef<string | undefined>(undefined);
   const onPidRef = useRef(onPid);
   // Read by `startSession` only; the launch never changes under a mounted pane.
   const remoteRef = useRef(remote);
@@ -161,6 +162,7 @@ export function TerminalPane({
       const term = termRef.current;
       if (!term || idRef.current) return;
       const gen = genRef.current;
+      attemptedResumeRef.current = resume;
       creatingRef.current = true;
       promptRef.current?.setState('starting');
       setStatus('starting');
@@ -349,7 +351,14 @@ export function TerminalPane({
     });
     ro.observe(el);
 
-    void startSession(resumeSessionId);
+    if (resumeSessionId && !attachJobId && !remoteRef.current) {
+      // StrictMode cleans up its rehearsal before the real mount can reserve the session.
+      queueMicrotask(() => {
+        if (termRef.current === term) void startSession(resumeSessionId);
+      });
+    } else {
+      void startSession(resumeSessionId);
+    }
 
     return () => {
       // Invalidate this mount's generation: any in-flight create now resolves as
@@ -417,7 +426,7 @@ export function TerminalPane({
               type="button"
               onClick={() => {
                 termRef.current?.reset();
-                void startSession();
+                void startSession(status === 'error' ? attemptedResumeRef.current : undefined);
               }}
             >
               {status === 'error' ? 'Retry' : 'New session'}

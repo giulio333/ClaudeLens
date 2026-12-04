@@ -8,7 +8,7 @@
 // it survive app updates and reinstalls.
 
 import { join } from 'path';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from 'fs';
+import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'fs';
 import { claudelensDir } from './claudelens-dir';
 
 // Resolved per call: a dev build points the directory elsewhere at startup.
@@ -20,11 +20,24 @@ const KEY_RE = /^cl-[a-z0-9-]+$/;
 
 export type Prefs = Record<string, unknown>;
 
+function loadPrefs(): Prefs {
+  let text: string;
+  try {
+    text = readFileSync(prefsFile(), 'utf-8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    throw error;
+  }
+  const parsed = JSON.parse(text);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Expected a JSON object in preferences.json.');
+  }
+  return parsed;
+}
+
 export function readPrefs(): Prefs {
   try {
-    if (!existsSync(prefsFile())) return {};
-    const parsed = JSON.parse(readFileSync(prefsFile(), 'utf-8'));
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Prefs) : {};
+    return loadPrefs();
   } catch {
     return {};
   }
@@ -34,7 +47,14 @@ export function setPref(key: string, value: unknown): void {
   if (typeof key !== 'string' || !KEY_RE.test(key)) {
     throw new Error(`Invalid preference key: ${JSON.stringify(key)}`);
   }
-  const current = readPrefs();
+  let current: Prefs;
+  try {
+    current = loadPrefs();
+  } catch (cause) {
+    throw new Error('Could not read preferences.json. Your preferences were not changed.', {
+      cause,
+    });
+  }
   current[key] = value;
   mkdirSync(claudelensDir(), { recursive: true });
   // Atomic write: serialize to a temp file in the same dir, then rename, so a
