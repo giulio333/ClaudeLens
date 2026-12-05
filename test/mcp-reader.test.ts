@@ -1,4 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, it, expect, vi } from 'vitest';
+import { execClaude } from '../electron/modules/claude-cli';
 import {
   buildMcpData,
   parseMcpList,
@@ -6,6 +10,48 @@ import {
   type McpDiskState,
   type LiveMcpServer,
 } from '../electron/modules/mcp-reader';
+
+vi.mock('../electron/modules/claude-cli', () => ({ execClaude: vi.fn() }));
+
+it('enriches the live list from a relocated Claude config directory', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-mcp-test-'));
+  const project = join(dir, 'project');
+  vi.stubEnv('CLAUDE_CONFIG_DIR', dir);
+  vi.resetModules();
+  vi.mocked(execClaude).mockResolvedValue({
+    stdout: 'fixture: fixture-cli - ✔ Connected\nsettings: settings-cli - ✔ Connected',
+    stderr: '',
+  });
+
+  try {
+    writeFileSync(
+      join(dir, '.claude.json'),
+      JSON.stringify({
+        mcpServers: { fixture: { command: 'fixture-cli' } },
+        projects: { [project]: { disabledMcpServers: ['fixture'] } },
+      })
+    );
+    writeFileSync(
+      join(dir, 'settings.json'),
+      JSON.stringify({ mcpServers: { settings: { command: 'settings-cli' } } })
+    );
+    writeFileSync(join(dir, 'mcp-needs-auth-cache.json'), JSON.stringify({ fixture: {} }));
+
+    const { getGlobalMcp } = await import('../electron/modules/mcp-reader');
+    const data = await getGlobalMcp();
+    expect(data.probe.error).toBeNull();
+    expect(data.cloudServers).toEqual([]);
+    expect(data.localServers).toMatchObject([
+      { name: 'fixture', live: true, needsAuth: true, disabledProjectPaths: [project] },
+      { name: 'settings', live: true, command: 'settings-cli' },
+    ]);
+  } finally {
+    vi.mocked(execClaude).mockReset();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 // The disk shape mirrors the real ~/.claude.json: `claudeAiMcpEverConnected` is an
 // append-only cache (a connector removed from the account is never dropped from

@@ -192,7 +192,7 @@ function NotesSheet({
       );
     } else if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      apply(enterAt(blocks, i, caret));
+      apply(enterAt(blocks, i, caret, el.selectionEnd));
     } else if (e.key === 'Backspace' && collapsed && caret === 0) {
       const edit = backspaceAtStart(blocks, i);
       if (edit) e.preventDefault();
