@@ -10,7 +10,7 @@
 
 import { StrictMode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeContext } from '../src/hooks/useTheme';
 import { LiveChatView } from '../src/components/project/chat/LiveChatView';
@@ -191,6 +191,26 @@ async function openSkillRun() {
 }
 
 describe('reading a streamed turn', () => {
+  it('opens Mission Control once the SDK reports a session and preserves the draft', async () => {
+    bridge.api.sessions.getChat.mockResolvedValue(ok(TURN));
+    mount();
+    expect(screen.queryByRole('button', { name: 'Show Mission Control' })).toBeNull();
+    await startTurn();
+    endTurn();
+    fireEvent.change(input(), { target: { value: 'Keep this draft' } });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show Mission Control' }));
+    expect(screen.getByRole('separator', { name: 'Resize panel' })).toBeTruthy();
+    const rail = screen.getByRole('complementary', { name: 'Mission Control' });
+    expect(await within(rail).findByText('a.ts')).toBeTruthy();
+    expect(bridge.api.sessions.getChat).toHaveBeenCalledWith(PROJECT.hash, `${SESSION}.jsonl`);
+    expect(input().value).toBe('Keep this draft');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Mission Control' }));
+    expect(screen.queryByRole('separator', { name: 'Resize panel' })).toBeNull();
+    expect(input().value).toBe('Keep this draft');
+  });
+
   it("shows a tool-only Edit's diff at the foot of the turn before it", async () => {
     mount();
     await startTurn();
