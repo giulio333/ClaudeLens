@@ -84,17 +84,6 @@ export function scriptPathFor(identifier: string, projectPath?: string | null): 
   return join(workflowsDirFor(projectPath), fileNameFor(identifier));
 }
 
-export function parseScriptMeta(source: string): {
-  name: string | null;
-  description: string | null;
-} {
-  const parsed = parseWorkflowScript(source, 'workflow.js').blueprint;
-  return {
-    name: parsed.name === 'workflow' ? null : parsed.name,
-    description: parsed.description || null,
-  };
-}
-
 // Lives in utils now — the skills and agents writers need the same allowlist —
 // and stays exported here for the callers that learned it under this name.
 export { discoverKnownProjectPaths };

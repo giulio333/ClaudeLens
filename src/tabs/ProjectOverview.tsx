@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import LiveMonitor from './LiveMonitor';
 import {
@@ -51,7 +51,6 @@ import { McpServerDetailView } from '../components/project/mcp/McpServerDetailVi
 import { PluginsView } from '../components/project/plugins/PluginsView';
 import { StudioLibraryView } from '../components/project/studio/StudioLibraryView';
 import { CreateBlueprintPage } from '../components/project/studio/CreateBlueprintPage';
-import { BlueprintEditorView } from '../components/project/studio/BlueprintEditorView';
 // ─── Agents Live
 import { AgentsLiveView } from '../components/project/agents-live/AgentsLiveView';
 import { MonitorView } from '../components/project/monitor/MonitorView';
@@ -89,6 +88,12 @@ import { provisionalProjectHash } from '../components/project/shared/projectHash
 import { SettingsView, SettingsGearIcon } from '../components/project/settings/SettingsView';
 import { RemoteView } from '../components/project/remote/RemoteView';
 import { NotificationToaster } from '../components/NotificationToaster';
+
+const BlueprintEditorView = lazy(() =>
+  import('../components/project/studio/BlueprintEditorView').then(module => ({
+    default: module.BlueprintEditorView,
+  }))
+);
 
 type Project = { hash: string; realPath: string };
 
@@ -662,13 +667,23 @@ export default function ProjectOverview() {
         );
       case 'studio-blueprint':
         return (
-          <BlueprintEditorView
-            // Keyed so navigating between blueprints resets the local draft.
-            key={`${view.projectPath ?? 'global'}:${view.name}`}
-            name={view.name}
-            projectPath={view.projectPath}
-            onBack={() => setView({ type: 'studio' })}
-          />
+          <Suspense
+            fallback={
+              <section className="cl-section">
+                <p role="status" style={{ color: 'var(--cl-ink-3)', fontSize: 13 }}>
+                  Loading…
+                </p>
+              </section>
+            }
+          >
+            <BlueprintEditorView
+              // Keyed so navigating between blueprints resets the local draft.
+              key={`${view.projectPath ?? 'global'}:${view.name}`}
+              name={view.name}
+              projectPath={view.projectPath}
+              onBack={() => setView({ type: 'studio' })}
+            />
+          </Suspense>
         );
       case 'project-claudemd':
         return (

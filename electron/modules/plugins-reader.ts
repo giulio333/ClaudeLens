@@ -1,7 +1,6 @@
 import { readFileSync, existsSync, readdirSync } from 'fs';
 import { join, basename } from 'path';
-import { homedir } from 'os';
-import { CLAUDE_DIR } from '../utils';
+import { CLAUDE_DIR, claudeGlobalConfigPath } from '../utils';
 import { Skill, readSkillsFromDir, readSkillDir } from './skills-reader';
 import { Agent, readAgentsFromDir, readAgentFile } from './agents-reader';
 import { parseFrontmatter, getString } from './frontmatter';
@@ -462,12 +461,6 @@ async function readSyncedPlugins(
   return plugins;
 }
 
-/** Claude Code's global config: inside a relocated `CLAUDE_CONFIG_DIR`, else `~/.claude.json`. */
-function globalConfigPath(): string {
-  const dir = process.env.CLAUDE_CONFIG_DIR;
-  return dir ? join(dir, '.claude.json') : join(homedir(), '.claude.json');
-}
-
 /**
  * Every user-scoped plugin Claude Code can load: the ones installed from a
  * marketplace, then the ones claude.ai syncs to the logged-in account — each
@@ -477,7 +470,7 @@ function globalConfigPath(): string {
  */
 export async function getInstalledPlugins(
   claudeDir: string = CLAUDE_DIR,
-  configPath: string = globalConfigPath()
+  configPath: string = claudeGlobalConfigPath()
 ): Promise<InstalledPlugin[]> {
   const pluginsDir = join(claudeDir, 'plugins');
   const settings = readJson<{ enabledPlugins?: unknown }>(join(claudeDir, 'settings.json'));

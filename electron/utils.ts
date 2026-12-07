@@ -15,6 +15,12 @@ import { listProjectSessionFilesSync } from './modules/session-files';
 // Respect CLAUDE_CONFIG_DIR if the user has relocated their Claude data dir.
 export const CLAUDE_DIR = process.env.CLAUDE_CONFIG_DIR ?? join(os.homedir(), '.claude');
 
+/** The global Claude Code config lives inside a relocated config directory. */
+export function claudeGlobalConfigPath(): string {
+  const dir = process.env.CLAUDE_CONFIG_DIR;
+  return dir ? join(dir, '.claude.json') : join(os.homedir(), '.claude.json');
+}
+
 // Allowed charset for user-created entity names (skills, agents). It rejects
 // path separators, so a crafted name like "../../tmp/x" can't escape the
 // target directory; '.' and '..' are excluded explicitly since they'd pass the
