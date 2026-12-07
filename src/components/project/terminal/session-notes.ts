@@ -106,17 +106,18 @@ export interface Edit {
 }
 
 /** Enter: an empty to-do or list item drops back to text (how a list is
- *  left); otherwise the line splits at the caret into a new line of the same
- *  kind. */
-export function enterAt(blocks: readonly NoteBlock[], i: number, caret: number): Edit {
+ *  left); otherwise replace the selection with a new line of the same kind. */
+export function enterAt(blocks: readonly NoteBlock[], i: number, start: number, end = start): Edit {
   const b = blocks[i];
   const next = blocks.slice();
-  if (b.type !== 'text' && b.text === '') {
-    next[i] = { ...b, type: 'text', done: false };
+  const before = b.text.slice(0, start);
+  const after = b.text.slice(end);
+  if (b.type !== 'text' && before === '' && after === '') {
+    next[i] = { ...b, type: 'text', text: '', done: false };
     return { blocks: next, focus: { id: b.id, pos: 0 } };
   }
-  const added = newBlock(b.type, b.text.slice(caret));
-  next[i] = { ...b, text: b.text.slice(0, caret) };
+  const added = newBlock(b.type, after);
+  next[i] = { ...b, text: before };
   next.splice(i + 1, 0, added);
   return { blocks: next, focus: { id: added.id, pos: 0 } };
 }

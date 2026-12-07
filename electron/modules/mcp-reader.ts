@@ -1,6 +1,6 @@
 import { existsSync } from 'fs';
 import { join } from 'path';
-import os from 'os';
+import { CLAUDE_DIR, claudeGlobalConfigPath } from '../utils';
 import { execClaude } from './claude-cli';
 import { resolveClaudeExecutablePath } from './claude-executable';
 import { readTextFile } from './safe-fs';
@@ -278,11 +278,10 @@ function localConfigsOf(...sources: unknown[]): Record<string, LocalConfig> {
 }
 
 async function readDiskState(): Promise<McpDiskState> {
-  const home = os.homedir();
   const [claudeJson, settings, authCache] = await Promise.all([
-    readJson(join(home, '.claude.json')),
-    readJson(join(home, '.claude', 'settings.json')),
-    readJson(join(home, '.claude', 'mcp-needs-auth-cache.json')),
+    readJson(claudeGlobalConfigPath()),
+    readJson(join(CLAUDE_DIR, 'settings.json')),
+    readJson(join(CLAUDE_DIR, 'mcp-needs-auth-cache.json')),
   ]);
 
   const projectsRaw = (claudeJson.projects ?? {}) as Record<string, unknown>;
@@ -299,10 +298,6 @@ async function readDiskState(): Promise<McpDiskState> {
 // `claude mcp list` health-checks every server, so it is cached briefly rather
 // than re-run on each read of a view that is refetched on any blanket change.
 let liveCache: { at: number; servers: LiveMcpServer[] } | null = null;
-
-export function clearMcpLiveCache(): void {
-  liveCache = null;
-}
 
 interface LiveRead {
   servers: LiveMcpServer[];

@@ -146,6 +146,27 @@ it('shows the to-do progress on the closed trigger and follows a tick as it happ
   );
 });
 
+it('replaces selected note text with a line break on Enter', async () => {
+  bridge.api.notes.get.mockResolvedValue(ok('Keep this, remove this, and keep that.\n'));
+  mount();
+  fireEvent.click(badge());
+  const line = (await screen.findByDisplayValue(
+    'Keep this, remove this, and keep that.'
+  )) as HTMLTextAreaElement;
+  line.setSelectionRange('Keep this,'.length, 'Keep this, remove this, '.length);
+
+  fireEvent.keyDown(line, { key: 'Enter' });
+
+  const next = screen.getByDisplayValue('and keep that.');
+  expect(document.activeElement).toBe(next);
+  await waitFor(() =>
+    expect(bridge.api.notes.save).toHaveBeenLastCalledWith(
+      'session-a',
+      'Keep this,\nand keep that.\n'
+    )
+  );
+});
+
 it('carries the open to-dos on the Mission Control toggle while the rail is collapsed', async () => {
   localStorage.setItem('tmc-rail-collapsed', '1');
   bridge.api.notes.get.mockResolvedValue(ok(STORED));
