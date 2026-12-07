@@ -51,6 +51,9 @@ beforeEach(() => {
   // …and reads its box off offsetWidth/offsetHeight.
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(900);
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1200);
+  // react-virtual 3.14.31+ reads the scroll box off clientWidth/clientHeight instead.
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(900);
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200);
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addListener() {},
