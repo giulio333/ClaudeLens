@@ -80,6 +80,7 @@ export function TranscriptBody({
   onOpenAgent,
   fileOpenerFor,
   jumpToTurnRef,
+  jumpToMessageRef,
   focusMessageUuid,
   waiting,
   narrate = true,
@@ -118,6 +119,10 @@ export function TranscriptBody({
   fileOpenerFor?: (path: string) => (() => void) | undefined;
   /** Set to this column's `jumpToTurn` for an outside navigator. */
   jumpToTurnRef?: MutableRefObject<((n: number) => void) | null>;
+  /** Set to a jump to the turn holding a message, by uuid, for a navigator that
+   *  numbers turns over another read of the session; false when this column
+   *  does not hold that message. */
+  jumpToMessageRef?: MutableRefObject<((uuid: string) => boolean) | null>;
   /** Open scrolled to the turn holding this message (a search hit), by uuid. */
   focusMessageUuid?: string;
   /** The session waits on the user, as the frame read it off the registry. */
@@ -469,6 +474,27 @@ export function TranscriptBody({
       if (jumpToTurnRef.current === jumpToTurn) jumpToTurnRef.current = null;
     };
   }, [jumpToTurnRef, jumpToTurn]);
+
+  // The same jump, by message: the SDK chat's rail numbers turns over the
+  // session read from disk, this column over the stream, and the two lists do
+  // not line up (a skill expansion, a compaction, a branch marker). A miss
+  // scrolls nowhere, for the reason the search hit's does.
+  const jumpToMessage = useCallback(
+    (uuid: string) => {
+      const idx = processed.findIndex(p => p.msg.uuid === uuid);
+      if (idx < 0) return false;
+      jumpToTurn(idx + 1);
+      return true;
+    },
+    [processed, jumpToTurn]
+  );
+  useEffect(() => {
+    if (!jumpToMessageRef) return;
+    jumpToMessageRef.current = jumpToMessage;
+    return () => {
+      if (jumpToMessageRef.current === jumpToMessage) jumpToMessageRef.current = null;
+    };
+  }, [jumpToMessageRef, jumpToMessage]);
 
   // Persistent text highlights: select text in the reading column to flag it
   // (survives across app restarts and bakes into exports). Capture + paint are

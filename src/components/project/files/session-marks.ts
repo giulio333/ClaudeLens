@@ -1,4 +1,5 @@
-import type { TouchedFile } from '../chat/utils';
+import { touchedFiles, type ProcessedMessage, type TouchedFile } from '../chat/utils';
+import { contextFiles } from '../chat/context-files';
 
 /** What a session did to a file, as the explorer marks it. A deleted file is
  *  not in the tree, so it only ever reaches a folder, as an edit. */
@@ -81,4 +82,18 @@ export function sessionMarks(
     markDirs(rel, mark);
   }
   return { files, dirs, writes };
+}
+
+/**
+ * The marks of a session read from its stream (the SDK chat), where a call
+ * arrives before it runs. Only a call that has its result counts: the write
+ * count keys the viewer's re-read, so it must move once the file has changed
+ * on disk, not while the edit still waits to run or to be approved.
+ */
+export function settledSessionMarks(processed: ProcessedMessage[], root: string): SessionMarks {
+  const shellReads = contextFiles(processed, root).flatMap(f =>
+    f.reads.some(r => r.via === 'shell') ? [f.path] : []
+  );
+  const settled = processed.flatMap(p => p.toolGroups).filter(g => g.result !== null);
+  return sessionMarks(touchedFiles(settled), root, shellReads);
 }

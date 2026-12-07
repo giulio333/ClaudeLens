@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { composerModelOptions } from './model-options';
 import { PermissionRequestDialog } from './PermissionRequestDialog';
@@ -149,6 +149,7 @@ export function ChatComposer({
   onSideQuestion,
   above,
   onEscape,
+  insertPromptRef,
 }: {
   projectHash?: string;
   realPath: string;
@@ -181,6 +182,7 @@ export function ChatComposer({
   above?: ReactNode;
   /** Escape in the input while no slash menu is open — closes what `above` shows. */
   onEscape?: () => void;
+  insertPromptRef?: Ref<(text: string) => void>;
 }) {
   const [draft, setDraft] = useState('');
   // The user's explicit model pick; null = follow the session's inherited model
@@ -216,6 +218,13 @@ export function ChatComposer({
   // Set when the user presses Esc; cleared on the next keystroke so the menu
   // reappears as they keep typing.
   const [slashDismissed, setSlashDismissed] = useState(false);
+
+  function insertPrompt(text: string) {
+    setDraft(current => (current ? `${current}\n\n${text}` : text));
+    setSlashDismissed(true);
+    textareaRef.current?.focus();
+  }
+  useImperativeHandle(insertPromptRef, () => insertPrompt, []);
 
   // The menu shows only while the draft is a single leading-slash token (no
   // space yet) — i.e. the command name is still being typed, not its arguments.
@@ -452,11 +461,7 @@ export function ChatComposer({
                   projectHash={projectHash}
                   useDisabled={sending || !!lockNotice}
                   useHint="Add to your draft without sending"
-                  onUse={text => {
-                    setDraft(current => (current ? `${current}\n\n${text}` : text));
-                    setSlashDismissed(true);
-                    textareaRef.current?.focus();
-                  }}
+                  onUse={insertPrompt}
                 />
               )}
             </span>

@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TopBar } from '../shared/TopBar';
 import { CloseOverlayButton } from '../shared/CloseOverlayButton';
+import { MissionRail } from '../terminal/MissionRail';
+import { RailToggle } from '../terminal/TerminalMissionControl';
 import { SessionDetailPanel } from '../shared/SessionDetailPanel';
+import { relToRoot, settledSessionMarks } from '../files/session-marks';
 import { overlayCrumb, type SessionOverlay } from '../shared/session-overlay';
-import { currentModel, toolRunStatus, type ToolGroup } from './utils';
+import { buildProcessedMessages, currentModel, toolRunStatus, type ToolGroup } from './utils';
 import { pendingToolThought } from './thoughts';
 import { LiveInTerminalBadge } from './atoms';
 import { ChatComposer } from './ChatComposer';
@@ -43,11 +46,13 @@ export function LiveChatView({
   project,
   resumeSession,
   onBack,
+  onOpenChat,
 }: {
   project: { hash: string; realPath: string };
   /** When set, continue this existing session instead of starting a new one. */
   resumeSession?: SessionSummary;
   onBack: () => void;
+  onOpenChat?: (session: SessionSummary) => void;
 }) {
   const resume = useMemo(
     () =>
@@ -129,9 +134,61 @@ export function LiveChatView({
   // conversation — composer included, which stays mounted with its draft.
   const [overlay, setOverlay] = useState<SessionOverlay | null>(null);
   const closeOverlay = useCallback(() => setOverlay(null), []);
+  const [railCollapsed, setRailCollapsed] = useState(true);
+  const [railWidth, setRailWidth] = useState(432);
+  const jumpToMessageRef = useRef<((uuid: string) => boolean) | null>(null);
+  const insertPromptRef = useRef<((text: string) => void) | null>(null);
+  // What the rail asked of the column while a detail covered it: done once the
+  // detail is gone, since a column under `display: none` can neither scroll nor
+  // take focus.
+  const pendingJump = useRef<string | null>(null);
+  const pendingInsert = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (overlay) return;
+    if (pendingJump.current !== null) jumpToMessageRef.current?.(pendingJump.current);
+    if (pendingInsert.current !== null) insertPromptRef.current?.(pendingInsert.current);
+    pendingJump.current = null;
+    pendingInsert.current = null;
+  }, [overlay]);
+
+  // The rail numbers turns over the session it reads from disk, this column
+  // over the stream, so a turn is found again by its message, never by number.
+  const locateRailTurn = (uuid: string | undefined) => {
+    if (!uuid) return;
+    if (!overlay) {
+      jumpToMessageRef.current?.(uuid);
+      return;
+    }
+    pendingJump.current = uuid;
+    closeOverlay();
+  };
+
+  // The same rule as the composer's own Playbook: no text goes in mid-turn or
+  // while a terminal holds the session. A detail is closed, not a refusal.
+  const promptUnavailable = liveInTerminal || chat.streaming;
+  const insertRailPrompt = async (text: string) => {
+    if (promptUnavailable || !insertPromptRef.current) {
+      throw new Error('The chat input is unavailable.');
+    }
+    if (!overlay) {
+      insertPromptRef.current(text);
+      return;
+    }
+    pendingInsert.current = text;
+    closeOverlay();
+  };
   const openTool = useCallback((group: ToolGroup) => setOverlay({ kind: 'tool', group }), []);
   const openSkill = useCallback((skill: Skill) => setOverlay({ kind: 'skill-def', skill }), []);
   const openAgent = useCallback((agent: Agent) => setOverlay({ kind: 'agent-def', agent }), []);
+  const openFile = useCallback((rel: string) => setOverlay({ kind: 'file', rel }), []);
+  const fileOpenerFor = useCallback(
+    (path: string) => {
+      const rel = relToRoot(path, project.realPath);
+      return rel ? () => openFile(rel) : undefined;
+    },
+    [openFile, project.realPath]
+  );
 
   // An approval request closes the detail: the turn waits on it, and it is
   // answered in the composer, which the detail covers.
@@ -141,6 +198,62 @@ export function LiveChatView({
     setSeenPermId(permId);
     if (permId !== null) setOverlay(null);
   }
+
+  // The rail's status dot. This chat's session is not in the CLI registry, so
+  // the view says it: busy or waiting while a turn runs, idle once a turn has
+  // run here (the query stays warm between turns). A resumed chat that has not
+  // sent yet, or one a terminal holds, is left to the registry.
+  const [ranTurn, setRanTurn] = useState(false);
+  if (chat.streaming && !ranTurn) setRanTurn(true);
+  const sdkStatus = liveInTerminal
+    ? undefined
+    : permId
+      ? 'waiting'
+      : chat.streaming
+        ? 'busy'
+        : ranTurn
+          ? 'idle'
+          : undefined;
+
+  // A file open in the detail is read again each time a call of this chat that
+  // wrote it comes back: the count of those calls is the read's key.
+  const openFileRel = overlay?.kind === 'file' ? overlay.rel : null;
+  const openFileMarks = useMemo(
+    () =>
+      openFileRel
+        ? settledSessionMarks(buildProcessedMessages(chat.displayMessages), project.realPath)
+        : null,
+    [openFileRel, chat.displayMessages, project.realPath]
+  );
+
+  // "Open chat" from a team's detail. The team's lead is this very session:
+  // opening it would remount the view and end the live session, so it only
+  // closes the detail. Another session ends this one, so a turn in flight asks.
+  const openChatFromDetail = useCallback(
+    (session: SessionSummary) => {
+      if (!onOpenChat) return;
+      if (chat.sessionId !== null && session.filename === `${chat.sessionId}.jsonl`) {
+        closeOverlay();
+        return;
+      }
+      if (
+        chat.streaming &&
+        !window.confirm('Opening another session will stop the turn in progress. Continue?')
+      ) {
+        return;
+      }
+      closeOverlay();
+      onOpenChat(session);
+    },
+    [onOpenChat, chat.sessionId, chat.streaming, closeOverlay]
+  );
+
+  const railToggle = chat.sessionId ? (
+    <RailToggle
+      collapsed={railCollapsed}
+      onToggle={() => setRailCollapsed(collapsed => !collapsed)}
+    />
+  ) : null;
 
   // Esc closes the detail — the keyboard half of the crumb and the ✕.
   useEffect(() => {
@@ -206,92 +319,128 @@ export function LiveChatView({
                   </span>
                 )}
                 <CloseOverlayButton label="Back to chat" onClose={closeOverlay} />
+                {railToggle}
               </>
-            ) : liveInTerminal ? (
-              <LiveInTerminalBadge />
-            ) : undefined
+            ) : (
+              <>
+                {liveInTerminal && <LiveInTerminalBadge />}
+                {railToggle}
+              </>
+            )
           }
         />
 
-        <div
-          style={{
-            flex: 1,
-            minHeight: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            position: 'relative',
-          }}
-        >
-          <TranscriptBody
-            project={project}
-            messages={chat.displayMessages}
-            placeholder={placeholder}
-            // The session id arrives mid-life and must not re-key the scroller.
-            scrollKey={project.hash}
-            sessionId={chat.sessionId}
-            summary={summary}
-            hidden={overlay !== null}
-            onOpenTool={openTool}
-            onOpenSkill={openSkill}
-            onOpenAgent={openAgent}
-            // The live turn already prints the running call's note.
-            narrate={false}
-            tail={
-              showLive
-                ? n => (
-                    <LiveTurn
-                      text={chat.streamText}
-                      tool={chat.liveTool}
-                      thought={liveThought}
-                      turnNumber={n}
-                    />
-                  )
-                : undefined
-            }
-            composer={{
-              locked: liveInTerminal,
-              node: (
-                <ChatComposer
-                  projectHash={project.hash}
-                  realPath={project.realPath}
-                  // Undefined on the first send of a new chat (→ startMessage); set up
-                  // front when resuming, and once the SDK reports the id later sends
-                  // push into the same live session.
-                  sessionId={chat.sessionId ?? undefined}
-                  model={inheritedModel}
-                  sending={chat.streaming}
-                  errorText={chat.errorText}
-                  permRequest={chat.permRequest}
-                  permPendingCount={chat.permPendingCount}
-                  onRespondPermission={chat.respondPermission}
-                  onSend={(text, opts) => void chat.send(text, opts)}
-                  onStop={chat.stop}
-                  onSideQuestion={sideQuestions.ask}
-                  above={<SideQuestionCard thread={sideQuestions} />}
-                  onEscape={sideQuestions.exchanges.length > 0 ? sideQuestions.clear : undefined}
-                  lockNotice={
-                    liveInTerminal
-                      ? 'This session is live in your terminal — replying here would race it on the same transcript. The composer unlocks when the terminal session ends.'
-                      : null
-                  }
-                />
-              ),
+        <div className="flex min-h-0 flex-1">
+          <div
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              position: 'relative',
             }}
-          />
+          >
+            <TranscriptBody
+              project={project}
+              messages={chat.displayMessages}
+              placeholder={placeholder}
+              // The session id arrives mid-life and must not re-key the scroller.
+              scrollKey={project.hash}
+              sessionId={chat.sessionId}
+              jumpToMessageRef={jumpToMessageRef}
+              summary={summary}
+              hidden={overlay !== null}
+              onOpenTool={openTool}
+              onOpenSkill={openSkill}
+              onOpenAgent={openAgent}
+              // The live turn already prints the running call's note.
+              narrate={false}
+              tail={
+                showLive
+                  ? n => (
+                      <LiveTurn
+                        text={chat.streamText}
+                        tool={chat.liveTool}
+                        thought={liveThought}
+                        turnNumber={n}
+                      />
+                    )
+                  : undefined
+              }
+              composer={{
+                locked: liveInTerminal,
+                node: (
+                  <ChatComposer
+                    projectHash={project.hash}
+                    realPath={project.realPath}
+                    // Undefined on the first send of a new chat (→ startMessage); set up
+                    // front when resuming, and once the SDK reports the id later sends
+                    // push into the same live session.
+                    sessionId={chat.sessionId ?? undefined}
+                    model={inheritedModel}
+                    insertPromptRef={insertPromptRef}
+                    sending={chat.streaming}
+                    errorText={chat.errorText}
+                    permRequest={chat.permRequest}
+                    permPendingCount={chat.permPendingCount}
+                    onRespondPermission={chat.respondPermission}
+                    onSend={(text, opts) => void chat.send(text, opts)}
+                    onStop={chat.stop}
+                    onSideQuestion={sideQuestions.ask}
+                    above={<SideQuestionCard thread={sideQuestions} />}
+                    onEscape={sideQuestions.exchanges.length > 0 ? sideQuestions.clear : undefined}
+                    lockNotice={
+                      liveInTerminal
+                        ? 'This session is live in your terminal — replying here would race it on the same transcript. The composer unlocks when the terminal session ends.'
+                        : null
+                    }
+                  />
+                ),
+              }}
+            />
 
-          {overlay && (
-            <section
-              aria-label="Detail"
-              className="absolute z-50 flex flex-col overflow-hidden"
-              style={{ inset: 0, background: 'var(--cl-paper)' }}
-            >
-              <SessionDetailPanel
-                overlay={overlay}
-                project={project}
-                sessionId={chat.sessionId}
-                onClose={closeOverlay}
-              />
-            </section>
+            {overlay && (
+              <section
+                aria-label="Detail"
+                className="absolute z-50 flex flex-col overflow-hidden"
+                style={{ inset: 0, background: 'var(--cl-paper)' }}
+              >
+                <SessionDetailPanel
+                  overlay={overlay}
+                  project={project}
+                  sessionId={chat.sessionId}
+                  onClose={closeOverlay}
+                  fileOpenerFor={fileOpenerFor}
+                  fileMarks={openFileMarks}
+                  onOpenChat={onOpenChat ? openChatFromDetail : undefined}
+                />
+              </section>
+            )}
+          </div>
+          {chat.sessionId && !railCollapsed && (
+            <MissionRail
+              hash={project.hash}
+              realPath={project.realPath}
+              sessionId={chat.sessionId}
+              width={railWidth}
+              onWidthChange={setRailWidth}
+              onOpenTool={openTool}
+              onOpenChange={change => setOverlay({ kind: 'change', change })}
+              onOpenAgent={agent => setOverlay({ kind: 'agent', agent })}
+              onOpenSkillDef={openSkill}
+              onOpenAgentDef={openAgent}
+              onOpenTeam={teamName => setOverlay({ kind: 'team', teamName })}
+              onLocateTurn={(_turn, uuid) => locateRailTurn(uuid)}
+              onUsePrompt={insertRailPrompt}
+              usePromptHint="Add to your draft without sending"
+              usePromptDisabled={promptUnavailable}
+              onOpenFile={openFile}
+              onOpenMemory={(path, fallback) => setOverlay({ kind: 'memory', path, fallback })}
+              openFile={openFileRel}
+              showVitals={false}
+              sdkStatus={sdkStatus}
+            />
           )}
         </div>
       </div>
