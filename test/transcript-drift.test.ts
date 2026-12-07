@@ -259,6 +259,50 @@ describe('the census leaks no transcript content into the baseline', () => {
     expect(paths).toContain('assistant.wireIngestContext.{*}.cwd');
   });
 
+  it('records a foreign schema object without descending into it', async () => {
+    // Not maps keyed by data but objects keyed by someone else's schema: an MCP
+    // server's `structuredContent` and `_meta`, and the `data` of a
+    // `structured_output` attachment, which is shaped by whatever JSON schema
+    // the caller asked for — the user's own field names. Every key passes
+    // SCHEMA_KEY, so only the stop list keeps them out of the baseline.
+    writeTranscript('s.jsonl', [
+      {
+        type: 'user',
+        uuid: 'u1',
+        timestamp: '2026-09-08T10:00:00.000Z',
+        message: { role: 'user', content: [{ type: 'text', text: 'q' }] },
+        mcpMeta: {
+          structuredContent: { quarterlyLedger: { rows: 1 } },
+          _meta: { tenantBoardId: 'x' },
+        },
+      },
+      {
+        type: 'attachment',
+        uuid: 't1',
+        attachment: {
+          type: 'structured_output',
+          toolUseID: 'toolu_01H7XM6ap4zSvQmxLd1859nV',
+          data: { answerShape: 'ok', sectionList: ['a'] },
+        },
+      },
+    ]);
+
+    const { keyPaths } = await runCensus(dir, true);
+    const paths = [...keyPaths];
+
+    for (const secret of ['quarterlyLedger', 'tenantBoardId', 'answerShape', 'sectionList']) {
+      expect(
+        paths.filter(p => p.includes(secret)),
+        `"${secret}" reached a key-path`
+      ).toEqual([]);
+    }
+    // The field itself is still recorded, and its siblings are still walked.
+    expect(paths).toContain('user.mcpMeta.structuredContent');
+    expect(paths).toContain('user.mcpMeta._meta');
+    expect(paths).toContain('attachment.attachment.data');
+    expect(paths).toContain('attachment.attachment.toolUseID');
+  });
+
   it('records the fields of a row type it is meant to read', async () => {
     // The complement of the claim above: the walker really does descend. A
     // guard that collapsed everything would pass the leak test and be useless.

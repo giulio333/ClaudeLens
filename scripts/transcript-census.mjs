@@ -137,7 +137,19 @@ const OPAQUE_KEY =
 // what is under it is not Claude Code's format, and recording it would re-drift
 // with every server somebody connects. Contrast `wireIngestContext.{*}.cwd`,
 // which is bounded and keeps its leaf — collapsing a key is not a blanket stop.
-const FOREIGN_SCHEMA_MAPS = new Set(['assistant.wireToolInputs.{*}']);
+//
+// The other three are objects rather than maps, with the same problem one level
+// up: their keys are a schema somebody else chose. An MCP tool's
+// `structuredContent` and `_meta` are that server's, and a `structured_output`
+// attachment's `data` is the JSON schema the caller asked the session to
+// answer in — the user's own field names, on their way into a committed file.
+// The census keeps that the field exists and says nothing about what is in it.
+const FOREIGN_SCHEMA_MAPS = new Set([
+  'assistant.wireToolInputs.{*}',
+  'user.mcpMeta.structuredContent',
+  'user.mcpMeta._meta',
+  'attachment.attachment.data',
+]);
 
 /**
  * Key-paths of `obj`, dotted, arrays collapsed to `[]`, data-keyed maps

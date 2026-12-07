@@ -120,6 +120,41 @@ export const ROW_TYPES = {
   'agent-meta': candidate(
     'the sub-agent sidecar. `teams-reader` reads it, but only when taskKind is "in_process_teammate" — 1 of the 35 on disk; for the rest nothing reads it at all. See FIELDS for agentType'
   ),
+
+  // ── 2.1.294 → 2.1.336 ───────────────────────────────────────────────────
+  // A wire log of every API request, content-addressed: a request row points at
+  // its shape and at the message blobs it sent. Together they rebuild exactly
+  // what went over the wire; the transcript rows already carry what the view
+  // draws, so none of the three is walked.
+  'api-request': ignored(
+    'one per API request: params (model, betas, max_tokens, thinking, effort), cache-control breakpoints, the shapeHash of its system prompt and tools, and the hashes of the message blobs it sent on top of a `base` request. The assistant row the request produced carries the model and effort the view shows'
+  ),
+  'api-request-blob': ignored(
+    'a message as it was sent, stored once per content hash and referenced by api-request rows — the wire copy of rows the transcript already holds as user, assistant and attachment rows, each with its own verdict'
+  ),
+  'api-request-shape': ignored(
+    'the system prompt and tool list of a request, stored once per shapeHash. The same question `prompt_snapshot` answers, and that attachment is the candidate; a "what prompt did this turn run with" view would compare the two then, not now'
+  ),
+  'session-owner': ignored(
+    'the accountUuid and organizationUuid a session ran under, rewritten as the session goes (1,483 rows in 51 files) — opaque UUIDs with no name, as credential_org. Against `oauthAccount` they could only say "this account or another one", which no view asks'
+  ),
+  'tools-used': ignored(
+    'the running set of tool names a session has called, rewritten as it grows; the tool_use blocks the reader parses are the same fact, with the calls themselves'
+  ),
+  'isolation-latch': ignored(
+    'a CLI latch re-appended with the session-metadata tail (beside atis-latch, mode, permission-mode); `side: "connectors"` in all 11 rows, nothing else in it'
+  ),
+  // These three generic names occur only in a Workflow run's resume journal,
+  // `subagents/workflows/<runId>/journal.jsonl`, never in a session transcript.
+  launched: ignored(
+    'the first row of a Workflow resume journal: a bare `{type}` marking the run as launched'
+  ),
+  started: ignored(
+    "a Workflow resume journal row: one agent() call started (cache key, agentId, label, phase). workflows-reader reads the same agentId, label, phase and state from the run's state JSON (`workflowProgress`)"
+  ),
+  result: ignored(
+    "a Workflow resume journal row: an agent() call's cached result, keyed like `started`. The run-state JSON carries a preview of it, and the full text is the last turn of that agent's own transcript, which the drill-down shows"
+  ),
 };
 
 /**
@@ -224,6 +259,28 @@ export const ATTACHMENT_TYPES = {
   inlined_image_paths: ignored(
     'follows a human turn with a pasted image: tells the model where the harness saved a copy (under ~/.claude/uploads/<session>/) and not to Read it just to look. The picture itself is the `image` block on that user row, already drawn'
   ),
+
+  // ── 2.1.294 → 2.1.336 ───────────────────────────────────────────────────
+  budget_usd: ignored(
+    'the per-turn "USD budget: $used/$total" reminder of a session run with a spending cap (SDK sessions only, 75 rows) — the class of total_tokens_reminder. The running cost is cost-state, which is the candidate for that'
+  ),
+  structured_output: ignored(
+    "the structured result of a session asked for one (a JSON schema), keyed by toolUseID: in all 20 rows identical to the input of the `StructuredOutput` tool_use just before it, which the view already draws. Its `data` is the caller's own schema and is not walked (FOREIGN_SCHEMA_MAPS)"
+  ),
+  // The next three are what a compaction puts back in front of the model:
+  // every one of the rows on disk follows a compaction summary.
+  file: ignored(
+    'a file read before a compaction, re-read and re-injected after it (all 14 rows follow a compaction summary). The original Read is in the transcript above the marker. A `file` row that did not follow a compaction would be something else and deserve a second look'
+  ),
+  compact_file_reference: ignored(
+    'as `file`, for a file too large to re-include: names it and tells the model to Read it again if needed'
+  ),
+  invoked_skills: ignored(
+    'the skills invoked before a compaction, with their content, re-injected after it; the original Skill calls and their expansions are above the marker, where transcript-extras reads them (#246)'
+  ),
+  skill_mention: ignored(
+    'the reminder that the user typed a skill name (`/<skill>`) and the model may call the Skill tool for it — prompt scaffolding. The user row shows the name, and the Skill call that follows is drawn'
+  ),
 };
 
 /**
@@ -278,6 +335,9 @@ export const SYSTEM_SUBTYPES = {
   ),
   model_refusal_no_fallback: candidate(
     'as model_refusal_fallback, with no fallback to fall back to — explains a turn that ends without an answer'
+  ),
+  api_error: candidate(
+    'an API call that failed and is being retried: the error (a `formatted` line such as "Connection lost while your computer was asleep"), attempt n of maxRetries, the wait. All 7 rows are a first retry after the machine slept; a turn that stalls on retries shows as a silent gap. A failure that outlasts the retries is the assistant row with isApiErrorMessage'
   ),
 };
 
@@ -760,6 +820,357 @@ export const FIELDS = {
   ),
   'user.toolUseResult.bashEditDiff.shared': unknown(
     'a flag on the Bash edit diff; what it marks is not clear from the rows — bash-edit-diff-view does not read it'
+  ),
+
+  // ── 2.1.294 → 2.1.336 ───────────────────────────────────────────────────
+  // A failed turn now says how it failed. The row is a `<synthetic>` assistant
+  // row whose text ("API Error: …", "You've hit your 5-hour limit · resets …")
+  // the view draws as ordinary prose — visible, but not marked as an error.
+  'assistant.apiError': candidate(
+    'the kind of failure behind isApiErrorMessage — usage_limit_reached, connection_failed, computer_slept in the 21 rows seen: the key an error marker would switch on, where today the row draws as an assistant reply'
+  ),
+  'assistant.apiErrorParams': candidate(
+    'the detail of a usage-limit failure: `rate_limit_info` with the limit hit (five_hour, seven_day), when it resets (epoch seconds) and the overage state'
+  ),
+  'assistant.apiErrorParams.rate_limit_info': candidate('as assistant.apiErrorParams'),
+  'assistant.apiErrorParams.rate_limit_info.status': candidate('as assistant.apiErrorParams'),
+  'assistant.apiErrorParams.rate_limit_info.rateLimitType': candidate(
+    'as assistant.apiErrorParams'
+  ),
+  'assistant.apiErrorParams.rate_limit_info.resetsAt': candidate('as assistant.apiErrorParams'),
+  'assistant.apiErrorParams.rate_limit_info.overageStatus': candidate(
+    'as assistant.apiErrorParams'
+  ),
+  'assistant.apiErrorParams.rate_limit_info.overageDisabledReason': candidate(
+    'as assistant.apiErrorParams'
+  ),
+  'assistant.apiErrorParams.rate_limit_info.isUsingOverage': candidate(
+    'as assistant.apiErrorParams'
+  ),
+  'assistant.streamCutCause': candidate(
+    'why a stream was cut (stream_suspended, stale_connection) — the pair of truncatedAfterOutput, on the same rows'
+  ),
+  'assistant.failedResponseHadNoToolCall': ignored(
+    'true on 11 failed responses: retry bookkeeping. The failure itself is apiError'
+  ),
+  // A safety classifier stopping a reply writes three things: a harness note to
+  // the model (an isMeta user row, dropped), a `<synthetic>` "API Error: …
+  // safeguards flagged this session" row, drawn as prose, and an error
+  // tool_result "Not run: … stopped by a safety classifier" for every call the
+  // stopped reply made. So the user sees that it happened; what nothing marks
+  // is the stopped reply itself, which draws as an ordinary turn.
+  'assistant.refusedMessageId': candidate(
+    'the message id of the reply a safety classifier stopped, on the synthetic API-error row that follows it (8 rows, 4 files): with it the view could mark that reply as withheld instead of drawing it as a whole turn'
+  ),
+  'assistant.refusingModel': candidate('as assistant.refusedMessageId: the model that was stopped'),
+  'assistant.toolInputStreamMs': candidate(
+    'as thinkingDurationMs: how long a tool call took to stream its input — 267 calls over ten seconds, the longest almost two minutes, a gap that draws as nothing'
+  ),
+  'assistant.requestRef': ignored(
+    'the id of the api-request row the turn came from; api-request is ignored'
+  ),
+  'assistant.requestedModel': ignored(
+    "the model the request asked for: equal to message.model on all 18,578 rows that carry both. A row where they differed would be a fallback, which model_refusal_fallback records; the row's own model is what the view reads"
+  ),
+  'assistant.promptCacheRequested': ignored(
+    'the prompt-cache TTL the request asked for (5m, 1h). cost-tracker prices the cache writes the usage reports, which is what was billed'
+  ),
+  'assistant.thinkingDisplay': ignored(
+    '"updates" on every row: how the request asked for thinking to be returned, a request parameter'
+  ),
+  'assistant.madeBy': unknown(
+    '"model" on all 3,891 rows, the synthetic API-error rows included; a second value would say what else it attributes a row to'
+  ),
+  'assistant.staysIfReplyIsCut': unknown(
+    'true on 2 rows of one session, both real model turns (a thinking row, then tool_use). What it keeps if a reply is cut is not clear from them; a cut reply carrying it would settle it'
+  ),
+  'assistant.message.stop_details.cyber_verification': unknown(
+    '`{type: "inactive"}` on 13 rows of a single session; an active one would say whether it explains a stopped turn, the question the other stop_details.* candidates ask'
+  ),
+
+  // The compaction marker reads preTokens and trigger; the rest is new.
+  'system.compactMetadata': read('session-reader'),
+  'system.compactMetadata.postTokens': candidate(
+    'the context size right after a compaction; the marker says "was ~N tokens" and could say what it became'
+  ),
+  'system.compactMetadata.cumulativeDroppedTokens': candidate(
+    'tokens dropped by every compaction of the session so far; as postTokens'
+  ),
+  'system.compactMetadata.durationMs': candidate(
+    'how long the compaction took (75 to 132 s in the 3 rows); the marker shows no duration'
+  ),
+  'system.compactMetadata.preservedMessages': candidate(
+    'the rows a compaction kept verbatim (uuids, an anchor); the marker implies everything above it was summarized'
+  ),
+  'system.compactMetadata.preservedMessages.uuids': candidate('as preservedMessages'),
+  'system.compactMetadata.preservedMessages.allUuids': candidate('as preservedMessages'),
+  'system.compactMetadata.preservedMessages.anchorUuid': candidate('as preservedMessages'),
+  'system.compactMetadata.preservedSegment': candidate(
+    'as preservedMessages, as a range: head, anchor and tail uuid'
+  ),
+  'system.compactMetadata.preservedSegment.headUuid': candidate('as preservedSegment'),
+  'system.compactMetadata.preservedSegment.anchorUuid': candidate('as preservedSegment'),
+  'system.compactMetadata.preservedSegment.tailUuid': candidate('as preservedSegment'),
+  'system.compactMetadata.preCompactDiscoveredTools': ignored(
+    'deferred tools loaded before the compaction, so the CLI can load them again after it'
+  ),
+  'system.compactMetadata.preCompactOrganizations': ignored(
+    'organization UUIDs, as credential_org: opaque, with no name'
+  ),
+  'system.compactMetadata.preCompactOrganizationsCoverStart': ignored('as preCompactOrganizations'),
+  'system.logicalParentUuid': ignored(
+    'on a compact_boundary: the row it follows in the conversation, written because its own parentUuid is null. The rows before a compaction come back from the file (withRowsTheSdkChainMissed), not through this link'
+  ),
+
+  // `system.subtype: api_error` — a retried API call.
+  'system.error': candidate('as system.subtype api_error: the error being retried'),
+  'system.error.message': candidate('as system.error'),
+  'system.error.formatted': candidate(
+    'as system.error: the one line the CLI shows, e.g. "Connection lost while your computer was asleep"'
+  ),
+  'system.error.connection': candidate('as system.error: code, message, isSSLError'),
+  'system.error.connection.code': candidate('as system.error.connection'),
+  'system.error.connection.message': candidate('as system.error.connection'),
+  'system.error.connection.isSSLError': candidate('as system.error.connection'),
+  'system.error.isNetworkDown': candidate('as system.error'),
+  'system.error.noResponse': candidate('as system.error; null on every row observed'),
+  'system.error.rateLimits': candidate('as system.error; null on every row observed'),
+  'system.retryAttempt': candidate('as system.subtype api_error: which attempt this was'),
+  'system.maxRetries': candidate('as system.retryAttempt'),
+  'system.retryInMs': candidate('as system.retryAttempt: how long until the next one'),
+  'system.source': candidate('as system.subtype api_error: "connection_retry" on all 7 rows'),
+  'system.failedHookErrorIndexes': candidate(
+    'as stop_hook_summary: which of its hooks failed. An empty array on all 111 rows observed'
+  ),
+  'system.pendingWorkflowCount': candidate(
+    'as turn_duration: Workflow runs still going when the turn ended (1 row) — why a turn can end with work in flight'
+  ),
+
+  // A background agent's hand-back now carries its report and its dispatch
+  // directly. transcript-extras recovers both today: the report by stripping
+  // the harness frame from `origin.body` (handbackReport), the name through the
+  // dispatch result's agentId.
+  'user.origin.handbackReportText': candidate(
+    'the hand-back report without its harness frame (20 rows since 2.1.299) — what handbackReport() reconstructs by parsing prose; reading it would replace that parse'
+  ),
+  'attachment.attachment.origin.handbackReportText': candidate(
+    'as user.origin.handbackReportText, on the queued form'
+  ),
+  'user.origin.handbackToolUseId': candidate(
+    'the Agent tool_use that launched the agent handing back (4 rows since 2.1.331): a direct join for the hand-back name, which transcript-extras now resolves through the dispatch result'
+  ),
+  'user.refusedMessageId': candidate(
+    'as assistant.refusedMessageId, on the harness note that tells the model its reply was stopped'
+  ),
+  'user.permissionDecision.reasonCode': candidate('as user.permissionDecision'),
+  'user.permissionDecision.ruleSource': candidate('as user.permissionDecision'),
+  'user.permissionDecision.grantScope': candidate('as user.permissionDecision'),
+  'user.permissionDecision.classifierCategory': candidate('as user.permissionDecision'),
+  'user.isVisibleInTranscriptOnly': ignored(
+    'true on the compaction summary rows and only there (all 3), beside isCompactSummary, which session-reader reads'
+  ),
+  'user.mcpCallNotReadOnly': ignored(
+    '"no_hint" on every MCP tool result: the server declared no read-only hint, which the permission check uses'
+  ),
+  'user.queueSkipSlashCommands': ignored('queue bookkeeping on a queued delivery'),
+  'user.rowSource': ignored('which harness component wrote the row, as origin.producer'),
+  'attachment.attachment.rowSource': ignored('as user.rowSource'),
+  'user.sentAtMs': ignored(
+    "the send time in epoch ms, within a second of the row's own timestamp on all 7 rows"
+  ),
+  'user.turnAttributionKey': ignored('an id; nothing joins on it'),
+  'user.turnPromptId': ignored(
+    'an id grouping the rows of one prompt; user.turnPosition is the numbering a turn navigator would use'
+  ),
+  'user.clientPlatform': unknown(
+    '"desktop_app" on 3 human rows, all 2.1.335: probably the client a turn was typed in. Beside `entrypoint` it would matter only with a second value, a turn typed from another device'
+  ),
+  'user.isVirtual': unknown(
+    'true on a single row, the harness note after a classifier stop (isMeta). A second specimen, or one on a row the view draws, would say what "virtual" means for a reader'
+  ),
+  'user.joinedNoticeLengths': unknown(
+    'on one task-notification row that joined several notices into one; a second specimen would say whether the joined notices need drawing apart'
+  ),
+  'user.joinedNoticeOwn': unknown('as user.joinedNoticeLengths'),
+  'user.joinedNoticeRunIds': unknown('as user.joinedNoticeLengths'),
+  'user.sandboxed': unknown(
+    'false on all 2,866 tool results; a true one (a sandboxed Bash) would say whether a tool card should mark it'
+  ),
+  'user.toolResultScreened': unknown(
+    'true on 2 Write results and false on 201, all 2.1.334-2.1.335; the results read as ordinary. A screened result whose content changed would say what screening does'
+  ),
+  'user.toolUseResult.bashEditDiff.screened': unknown(
+    'as user.toolResultScreened, on the Bash edit diff'
+  ),
+  'user.toolUseResult.bashEditDiff.createdFiles': ignored(
+    'the paths a Bash call created — the same files `files[]` flags `created: true`, which parseBashEditDiff reads'
+  ),
+  'user.toolUseResult.bashEditDiff.deletedFiles': ignored('as createdFiles, for `deleted: true`'),
+  'user.toolUseResult[].source': ignored(
+    "an MCP tool's result kept as its raw content blocks (a browser screenshot); the image is also in the tool_result block, which parseContentArray reads"
+  ),
+
+  // Tool results that link to something the app already lists.
+  'user.toolUseResult.runId': candidate(
+    "the Workflow tool's launch result names its run: the join from the call in the transcript to the run workflows-reader lists, which today nothing draws"
+  ),
+  'user.toolUseResult.workflowName': candidate('as user.toolUseResult.runId'),
+  'user.toolUseResult.summary': candidate(
+    "as user.toolUseResult.runId: the run's one-line summary"
+  ),
+  'user.toolUseResult.scriptPath': ignored(
+    "the Workflow run's script; workflows-reader finds it from the run-state JSON"
+  ),
+  'user.toolUseResult.transcriptDir': ignored(
+    "where the Workflow run's agent transcripts live; workflows-reader derives it from the run id"
+  ),
+  'user.toolUseResult.taskType': ignored(
+    '"local_workflow" on the Workflow launch result; the run id says the same'
+  ),
+  'user.toolUseResult.resumedAgentId': candidate(
+    'the sub-agent a SendMessage woke back up: the join from the outbound bubble to the transcript it continued. Same value as revivedAgentId in both rows'
+  ),
+  'user.toolUseResult.revivedAgentId': candidate('as user.toolUseResult.resumedAgentId'),
+  'user.toolUseResult.warnings': candidate(
+    "an Artifact publish's warnings — e.g. that it replaced a version saved from the page a minute earlier; the artifact card shows the publish as clean"
+  ),
+  'user.toolUseResult.canContinueAgent': ignored(
+    'true on Agent results: a hint to the model that the agent can be resumed with SendMessage'
+  ),
+  'user.toolUseResult.subagentCapApplied': ignored(
+    "true on a sub-agent's Bash that hit the sub-agent timeout and moved to the background; timedOutAfterMs and backgroundTaskId on the same result say it"
+  ),
+  'user.toolUseResult.backgroundOutputPath': ignored(
+    'the temp file a backgrounded Bash writes to, under the system temp dir: gone once the session ends'
+  ),
+  'user.toolUseResult.authUrl': ignored(
+    "the one-time OAuth link an MCP server's authenticate tool returned; the result text carries it too"
+  ),
+  'user.toolUseResult.originalCwdMissing': ignored(
+    'ExitWorktree bookkeeping; worktree-state records the worktree'
+  ),
+  'user.toolUseResult.restoredCwd': ignored('as originalCwdMissing'),
+  'user.toolUseResult.rendered_locally': ignored('SendUserFile bookkeeping'),
+  'user.toolUseResult.sections': ignored('a ListAgents answer, written for the harness'),
+  'user.toolUseResult.notes': ignored('as sections'),
+  'user.toolUseResult.notifications': ignored(
+    'a ReadNotifications answer: relayed text, written for the harness'
+  ),
+  'user.toolUseResult.read_at': ignored('as notifications'),
+  'user.toolUseResult.remaining': ignored('as notifications'),
+  'user.toolUseResult.owned': ignored('an `Artifact` answer, written for the harness'),
+  'user.toolUseResult.editsApplied': ignored('as owned'),
+  'user.toolUseResult.new_files': ignored('as owned'),
+  'user.toolUseResult.served_at': ignored('as owned'),
+  'user.toolUseResult.served_root': ignored('as owned'),
+  'user.toolUseResult.scope': ignored('as owned'),
+  'user.toolUseResult.total': ignored('as owned'),
+  'user.toolUseResult.read_of_type_link': ignored('as owned'),
+  'user.toolUseResult.capabilities.paste': ignored('as owned'),
+  'user.toolUseResult.quickstart.dashboard_type': ignored('as owned'),
+  'user.toolUseResult.quickstart.motion_type': ignored('as owned'),
+  'user.toolUseResult.quickstart.whiteboard_type': ignored('as owned'),
+  'user.toolUseResult.artifact_type': ignored('as owned'),
+  'user.toolUseResult.artifact_type.capabilities': ignored('as owned'),
+  'user.toolUseResult.artifact_type.creatable': ignored('as owned'),
+  'user.toolUseResult.artifact_type.description': ignored('as owned'),
+  'user.toolUseResult.artifact_type.files': ignored('as owned'),
+  'user.toolUseResult.artifact_type.instructions_file': ignored('as owned'),
+  'user.toolUseResult.artifact_type.release': ignored('as owned'),
+  'user.toolUseResult.artifact_type.tier': ignored('as owned'),
+  'user.toolUseResult.artifact_type.title': ignored('as owned'),
+  'user.toolUseResult.artifact_type.type_url': ignored('as owned'),
+  'user.toolUseResult.type_file': ignored('as owned'),
+  'user.toolUseResult.type_file.chars': ignored('as owned'),
+  'user.toolUseResult.type_file.content': ignored('as owned'),
+  'user.toolUseResult.type_file.path': ignored('as owned'),
+  'user.toolUseResult.asset_uploads': ignored('as owned'),
+  'user.toolUseResult.asset_uploads.results': ignored('as owned'),
+  'user.toolUseResult.asset_uploads.url': ignored('as owned'),
+  'user.toolUseResult.written': ignored(
+    'an `ArtifactData` write answer; the call input says what was written'
+  ),
+  'user.toolUseResult.written.url': ignored('as written'),
+  'user.toolUseResult.db_write': ignored('as written'),
+  'user.toolUseResult.db_write.op': ignored('as written'),
+  'user.toolUseResult.db_write.collection': ignored('as written'),
+  'user.toolUseResult.db_write.doc_id': ignored('as written'),
+  'user.toolUseResult.db_write.committed': ignored('as written'),
+  'user.toolUseResult.db_write.version': ignored('as written'),
+  'user.toolUseResult.db_write.results': ignored('as written'),
+  'user.toolUseResult.db_write.usage': ignored('as written'),
+
+  // Attachments: fields of subtypes that are already decided.
+  'attachment.attachment.data': ignored(
+    "on structured_output: the caller's own schema, not walked (FOREIGN_SCHEMA_MAPS)"
+  ),
+  'user.mcpMeta._meta': ignored(
+    "an MCP server's own result metadata; its keys are that server's, as structuredContent, and are not walked"
+  ),
+  'attachment.attachment.needsAuthRedials': candidate(
+    'MCP servers waiting to re-authenticate, on deferred_tools_delta — the same gap as user.toolUseResult.failed_mcp_servers: nothing records that a server was unavailable while a session ran'
+  ),
+  'attachment.attachment.addedServerInstructions': ignored(
+    'on mcp_instructions_delta, which is ignored'
+  ),
+  'attachment.attachment.loadedNames': ignored('on deferred_tools_delta, which is ignored'),
+  'attachment.attachment.removedByBlock': ignored('on deferred_tools_delta, which is ignored'),
+  'attachment.attachment.tellsReplacedAreGone': ignored(
+    'on deferred_tools_delta, which is ignored'
+  ),
+  'attachment.attachment.causeNeutral': ignored('on deferred_tools_delta, which is ignored'),
+  'attachment.attachment.builtInPluginTypes': ignored('as attachment.attachment.builtInTypes'),
+  'attachment.attachment.digests': ignored(
+    'on skill_listing, which is ignored: hashes of the listed skills'
+  ),
+  'attachment.attachment.finishExposedWork': ignored('on auto_mode, which is ignored'),
+  'attachment.attachment.used': ignored('on budget_usd, which is ignored'),
+  'attachment.attachment.total': ignored('on budget_usd, which is ignored'),
+  'attachment.attachment.remaining': ignored('on budget_usd, which is ignored'),
+  'attachment.attachment.skillName': ignored('on skill_mention, which is ignored'),
+  'attachment.attachment.skills': ignored('on invoked_skills, which is ignored'),
+  'attachment.attachment.content.file': ignored('on a `file` attachment, which is ignored'),
+  'attachment.attachment.savedCopyFraming': ignored('on a `file` attachment, which is ignored'),
+  'attachment.attachment.savedCopyFraming.enveloped': ignored('as savedCopyFraming'),
+  'attachment.attachment.toolsUsedDelta': ignored(
+    'on queued_command: tool names first used since the last notice; the tool_use blocks carry them'
+  ),
+  'attachment.attachment.rereadEntry': ignored(
+    'on edited_text_file: time, content hash and length of the file as last read — the bookkeeping behind the edit notice, not the edit'
+  ),
+  'attachment.attachment.rereadEntry.timestamp': ignored('as rereadEntry'),
+  'attachment.attachment.rereadEntry.contentHash': ignored('as rereadEntry'),
+  'attachment.attachment.rereadEntry.contentLength': ignored('as rereadEntry'),
+  'attachment.attachment.rereadEntry.isPartialView': ignored('as rereadEntry'),
+  'attachment.attachment.leadingTools': candidate(
+    'as prompt_snapshot: the tool names its list starts with'
+  ),
+  'attachment.attachment.cutAtBoundary': unknown(
+    'true on 10 prompt_snapshot rows; which boundary the snapshot was cut at is not clear from them, and a snapshot view would need to know'
+  ),
+
+  // Sub-agent sidecars.
+  'agent-meta.finished': unknown(
+    'true on 25 of the 94 sidecars and never false. If it is written when a run ends, a sub-agent list could tell a finished run from a live one without waiting for its notification; a sidecar seen during a run and again after it would settle it'
+  ),
+  'agent-meta.effort': ignored("the sub-agent's own transcript rows carry their effort"),
+  'agent-meta.pickedEffortModel': ignored(
+    "the model the effort choice was made for; the sub-agent's rows carry the model it ran on"
+  ),
+  'agent-meta.modelNotNamed': ignored(
+    "spawn-time configuration: the dispatch named no model; the sub-agent's rows carry the model it ran on"
+  ),
+  'agent-meta.launchedWithDefaults': ignored('spawn-time configuration, as planModeRequired'),
+  'agent-meta.isBuiltIn': ignored('whether the agent type is a built-in one; agentType names it'),
+  'agent-meta.workflowPhase': ignored(
+    "the Workflow phase a sub-agent ran in; workflows-reader reads it from the run's state JSON (phaseTitle)"
+  ),
+
+  'cost-state.modelUsage.{*}.{*}': candidate(
+    'as cost-state: the per-model running totals now split cache writes by TTL (cacheCreationEphemeral5mInputTokens and its 1h twin). Collapsed because OPAQUE_KEY takes a 16-character key mixing digits and capitals for an id — precision lost, nothing leaked'
+  ),
+  'file-history-snapshot.snapshot.hasUntrackedChanges': unknown(
+    'true on 7 snapshots and never false. Whether "untracked" means changes the snapshot holds no backup for (a Bash edit, say) or changes outside git is not clear; a snapshot taken right after a known Bash edit would settle it'
   ),
 };
 
