@@ -453,7 +453,7 @@ export function MissionRail({
   onOpenSkillDef,
   onOpenAgentDef,
   onOpenTeam,
-  onLocateTurn,
+  onLocateMessage,
   onOpenExchange,
   onUsePrompt,
   usePromptHint = 'Open Terminal and add to its input without sending',
@@ -484,12 +484,12 @@ export function MissionRail({
   onOpenAgentDef: (agent: Agent) => void;
   /** Open a team's detail (the existing TeamDetailView, hosted in the parent's overlay). */
   onOpenTeam: (teamName: string) => void;
-  /** Scroll the Lens transcript to a turn. A QUESTIONS row lands here rather
-   *  than in an overlay: the ask, its options and the answer that was picked are
-   *  already drawn in the transcript, and a generic tool panel would show less.
-   *  `uuid` is the turn's message, for a host whose column numbers turns over
-   *  another read of the session (the SDK chat's stream). */
-  onLocateTurn: (turnN: number, uuid?: string) => void;
+  /** Scroll the reading column to the turn holding a message. A QUESTIONS row
+   *  lands here rather than in an overlay: the ask, its options and the answer
+   *  that was picked are already drawn in the transcript, and a generic tool
+   *  panel would show less. By uuid, never by turn number: the column numbers
+   *  its turns over another list (branch markers, the SDK chat's stream). */
+  onLocateMessage: (uuid: string) => void;
   /** Open the exchange a conversation in the messages dock belongs to (#280)
    *  — this session and the other one, both sides in order. A thread with no
    *  id to join on (an agent inside this session) locates its latest turn
@@ -681,11 +681,14 @@ export function MissionRail({
   );
 
   const processed = useMemo(() => (messages ? buildProcessedMessages(messages) : []), [messages]);
-  // A turn number is a position in this rail's read, so the turn's message goes
-  // with it for a column that reads the session another way.
+  // A turn number is a position in this rail's read; the column is told the
+  // turn's message instead, which it finds in its own list.
   const locateTurn = useCallback(
-    (turnN: number) => onLocateTurn(turnN, processed[turnN - 1]?.msg.uuid),
-    [onLocateTurn, processed]
+    (turnN: number) => {
+      const uuid = processed[turnN - 1]?.msg.uuid;
+      if (uuid) onLocateMessage(uuid);
+    },
+    [onLocateMessage, processed]
   );
   const agents = useMemo(
     () => correlateSessionAgents(processed, subagentMetas ?? []),

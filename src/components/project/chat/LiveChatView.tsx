@@ -154,8 +154,7 @@ export function LiveChatView({
 
   // The rail numbers turns over the session it reads from disk, this column
   // over the stream, so a turn is found again by its message, never by number.
-  const locateRailTurn = (uuid: string | undefined) => {
-    if (!uuid) return;
+  const locateRailMessage = (uuid: string) => {
     if (!overlay) {
       jumpToMessageRef.current?.(uuid);
       return;
@@ -354,6 +353,9 @@ export function LiveChatView({
               onOpenTool={openTool}
               onOpenSkill={openSkill}
               onOpenAgent={openAgent}
+              fileOpenerFor={fileOpenerFor}
+              // The files the session read, on the column's left edge, as in the Lens.
+              contextRail
               // The live turn already prints the running call's note.
               narrate={false}
               tail={
@@ -431,7 +433,7 @@ export function LiveChatView({
               onOpenSkillDef={openSkill}
               onOpenAgentDef={openAgent}
               onOpenTeam={teamName => setOverlay({ kind: 'team', teamName })}
-              onLocateTurn={(_turn, uuid) => locateRailTurn(uuid)}
+              onLocateMessage={locateRailMessage}
               onUsePrompt={insertRailPrompt}
               usePromptHint="Add to your draft without sending"
               usePromptDisabled={promptUnavailable}

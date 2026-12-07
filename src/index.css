@@ -4731,6 +4731,14 @@ body {
 .cl-chat-workspace--focus[data-composer-lock] .cl-pill-wrap {
   bottom: 184px;
 }
+/* The files-read rail clears the composer by the pill's own lift (92px, 164px
+   with the lock strip) on top of the 104px it keeps from the bottom. */
+.cl-chat-workspace--focus[data-composer] .cl-ctx-rail {
+  padding-bottom: 196px;
+}
+.cl-chat-workspace--focus[data-composer-lock] .cl-ctx-rail {
+  padding-bottom: 268px;
+}
 /* Embedded Lens (Terminal ↔ Lens split): no composer (so `data-composer` is
    absent) — the mission rail lives in its own flex column. Clip any horizontal
    overflow so a turn can never bleed under the rail. The column now keeps the
