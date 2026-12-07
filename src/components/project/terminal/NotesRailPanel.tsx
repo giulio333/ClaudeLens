@@ -80,6 +80,8 @@ type PanelProps = {
   onClose: (restoreFocus?: boolean) => void;
   onUse: (text: string) => Promise<void>;
   useHint: string;
+  /** The prompt cannot take text now: each line's button is off. */
+  useDisabled?: boolean;
   /** Fixed notes for a preview of the panel (the "What's new" popup): nothing
    *  is read or written, so a demo never touches the reader's own notes. */
   preview?: string;
@@ -119,6 +121,7 @@ function NotesSheet({
   onClose,
   onUse,
   useHint,
+  useDisabled,
   preview,
   previewAi,
   initial,
@@ -126,6 +129,13 @@ function NotesSheet({
   const [blocks, setBlocks] = useState(() => seed(initial));
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Why a line did not reach the prompt — the host refuses, or the terminal
+  // went away — said here rather than lost in a rejected promise.
+  const [useError, setUseError] = useState<string | null>(null);
+  const use = (text: string) => {
+    setUseError(null);
+    onUse(text).catch((e: unknown) => setUseError(e instanceof Error ? e.message : String(e)));
+  };
   // What one click can take back: a cleared sheet, or what a Notes AI run added.
   const [undo, setUndo] = useState<{ blocks: NoteBlock[]; label: string; meta?: string } | null>(
     null
@@ -397,8 +407,9 @@ function NotesSheet({
             onKeyDown={e => onKey(e, i)}
             onPaste={e => onPaste(e, i)}
             onToggle={() => update(i, { done: !b.done })}
-            onUse={() => void onUse(b.text.trim())}
+            onUse={() => use(b.text.trim())}
             useHint={useHint}
+            useDisabled={useDisabled}
           />
         ))}
       </div>
@@ -407,6 +418,10 @@ function NotesSheet({
         {saveError ? (
           <span className="cl-notes-error" role="alert">
             Not saved: {saveError}
+          </span>
+        ) : useError ? (
+          <span className="cl-notes-error" role="alert">
+            Not added: {useError}
           </span>
         ) : aiStatus?.tone === 'error' ? (
           <span className="cl-notes-error" role="alert">
@@ -448,6 +463,7 @@ function NoteLine({
   onToggle,
   onUse,
   useHint,
+  useDisabled,
 }: {
   block: NoteBlock;
   placeholder: string;
@@ -459,6 +475,7 @@ function NoteLine({
   onToggle: () => void;
   onUse: () => void;
   useHint: string;
+  useDisabled?: boolean;
 }) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
   // Grow with the text: a line that wraps shows all of itself, no inner scroll.
@@ -505,7 +522,13 @@ function NoteLine({
         onPaste={onPaste}
       />
       {block.text.trim() && (
-        <button type="button" className="cl-notes-use" title={useHint} onClick={onUse}>
+        <button
+          type="button"
+          className="cl-notes-use"
+          title={useHint}
+          disabled={useDisabled}
+          onClick={onUse}
+        >
           → prompt
         </button>
       )}

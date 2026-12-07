@@ -209,12 +209,16 @@
 .cl-notes-line:focus-within .cl-notes-use {
   opacity: 1;
 }
-.cl-notes-use:hover,
+.cl-notes-use:hover:not(:disabled),
 .cl-notes-use:focus-visible {
   opacity: 1;
   background: var(--cl-accent-soft);
   color: var(--cl-accent-ink);
   outline: none;
+}
+.cl-notes-use:disabled {
+  color: var(--cl-ink-4);
+  cursor: default;
 }
 .cl-notes-foot {
   flex-shrink: 0;

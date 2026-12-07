@@ -4,9 +4,9 @@ import { CloseOverlayButton } from '../shared/CloseOverlayButton';
 import { MissionRail } from '../terminal/MissionRail';
 import { RailToggle } from '../terminal/TerminalMissionControl';
 import { SessionDetailPanel } from '../shared/SessionDetailPanel';
-import { relToRoot } from '../files/session-marks';
+import { relToRoot, settledSessionMarks } from '../files/session-marks';
 import { overlayCrumb, type SessionOverlay } from '../shared/session-overlay';
-import { currentModel, toolRunStatus, type ToolGroup } from './utils';
+import { buildProcessedMessages, currentModel, toolRunStatus, type ToolGroup } from './utils';
 import { pendingToolThought } from './thoughts';
 import { LiveInTerminalBadge } from './atoms';
 import { ChatComposer } from './ChatComposer';
@@ -136,21 +136,47 @@ export function LiveChatView({
   const closeOverlay = useCallback(() => setOverlay(null), []);
   const [railCollapsed, setRailCollapsed] = useState(true);
   const [railWidth, setRailWidth] = useState(432);
-  const jumpToTurnRef = useRef<((turn: number) => void) | null>(null);
-  const pendingTurn = useRef<number | null>(null);
+  const jumpToMessageRef = useRef<((uuid: string) => boolean) | null>(null);
   const insertPromptRef = useRef<((text: string) => void) | null>(null);
+  // What the rail asked of the column while a detail covered it: done once the
+  // detail is gone, since a column under `display: none` can neither scroll nor
+  // take focus.
+  const pendingJump = useRef<string | null>(null);
+  const pendingInsert = useRef<string | null>(null);
 
   useEffect(() => {
-    if (overlay || pendingTurn.current === null) return;
-    jumpToTurnRef.current?.(pendingTurn.current);
-    pendingTurn.current = null;
+    if (overlay) return;
+    if (pendingJump.current !== null) jumpToMessageRef.current?.(pendingJump.current);
+    if (pendingInsert.current !== null) insertPromptRef.current?.(pendingInsert.current);
+    pendingJump.current = null;
+    pendingInsert.current = null;
   }, [overlay]);
 
+  // The rail numbers turns over the session it reads from disk, this column
+  // over the stream, so a turn is found again by its message, never by number.
+  const locateRailTurn = (uuid: string | undefined) => {
+    if (!uuid) return;
+    if (!overlay) {
+      jumpToMessageRef.current?.(uuid);
+      return;
+    }
+    pendingJump.current = uuid;
+    closeOverlay();
+  };
+
+  // The same rule as the composer's own Playbook: no text goes in mid-turn or
+  // while a terminal holds the session. A detail is closed, not a refusal.
+  const promptUnavailable = liveInTerminal || chat.streaming;
   const insertRailPrompt = async (text: string) => {
-    if (liveInTerminal || chat.streaming || overlay || !insertPromptRef.current) {
+    if (promptUnavailable || !insertPromptRef.current) {
       throw new Error('The chat input is unavailable.');
     }
-    insertPromptRef.current(text);
+    if (!overlay) {
+      insertPromptRef.current(text);
+      return;
+    }
+    pendingInsert.current = text;
+    closeOverlay();
   };
   const openTool = useCallback((group: ToolGroup) => setOverlay({ kind: 'tool', group }), []);
   const openSkill = useCallback((skill: Skill) => setOverlay({ kind: 'skill-def', skill }), []);
@@ -172,6 +198,62 @@ export function LiveChatView({
     setSeenPermId(permId);
     if (permId !== null) setOverlay(null);
   }
+
+  // The rail's status dot. This chat's session is not in the CLI registry, so
+  // the view says it: busy or waiting while a turn runs, idle once a turn has
+  // run here (the query stays warm between turns). A resumed chat that has not
+  // sent yet, or one a terminal holds, is left to the registry.
+  const [ranTurn, setRanTurn] = useState(false);
+  if (chat.streaming && !ranTurn) setRanTurn(true);
+  const sdkStatus = liveInTerminal
+    ? undefined
+    : permId
+      ? 'waiting'
+      : chat.streaming
+        ? 'busy'
+        : ranTurn
+          ? 'idle'
+          : undefined;
+
+  // A file open in the detail is read again each time a call of this chat that
+  // wrote it comes back: the count of those calls is the read's key.
+  const openFileRel = overlay?.kind === 'file' ? overlay.rel : null;
+  const openFileMarks = useMemo(
+    () =>
+      openFileRel
+        ? settledSessionMarks(buildProcessedMessages(chat.displayMessages), project.realPath)
+        : null,
+    [openFileRel, chat.displayMessages, project.realPath]
+  );
+
+  // "Open chat" from a team's detail. The team's lead is this very session:
+  // opening it would remount the view and end the live session, so it only
+  // closes the detail. Another session ends this one, so a turn in flight asks.
+  const openChatFromDetail = useCallback(
+    (session: SessionSummary) => {
+      if (!onOpenChat) return;
+      if (chat.sessionId !== null && session.filename === `${chat.sessionId}.jsonl`) {
+        closeOverlay();
+        return;
+      }
+      if (
+        chat.streaming &&
+        !window.confirm('Opening another session will stop the turn in progress. Continue?')
+      ) {
+        return;
+      }
+      closeOverlay();
+      onOpenChat(session);
+    },
+    [onOpenChat, chat.sessionId, chat.streaming, closeOverlay]
+  );
+
+  const railToggle = chat.sessionId ? (
+    <RailToggle
+      collapsed={railCollapsed}
+      onToggle={() => setRailCollapsed(collapsed => !collapsed)}
+    />
+  ) : null;
 
   // Esc closes the detail — the keyboard half of the crumb and the ✕.
   useEffect(() => {
@@ -237,16 +319,12 @@ export function LiveChatView({
                   </span>
                 )}
                 <CloseOverlayButton label="Back to chat" onClose={closeOverlay} />
+                {railToggle}
               </>
             ) : (
               <>
                 {liveInTerminal && <LiveInTerminalBadge />}
-                {chat.sessionId && (
-                  <RailToggle
-                    collapsed={railCollapsed}
-                    onToggle={() => setRailCollapsed(collapsed => !collapsed)}
-                  />
-                )}
+                {railToggle}
               </>
             )
           }
@@ -270,7 +348,7 @@ export function LiveChatView({
               // The session id arrives mid-life and must not re-key the scroller.
               scrollKey={project.hash}
               sessionId={chat.sessionId}
-              jumpToTurnRef={jumpToTurnRef}
+              jumpToMessageRef={jumpToMessageRef}
               summary={summary}
               hidden={overlay !== null}
               onOpenTool={openTool}
@@ -334,13 +412,8 @@ export function LiveChatView({
                   sessionId={chat.sessionId}
                   onClose={closeOverlay}
                   fileOpenerFor={fileOpenerFor}
-                  onOpenChat={
-                    onOpenChat &&
-                    (session => {
-                      closeOverlay();
-                      onOpenChat(session);
-                    })
-                  }
+                  fileMarks={openFileMarks}
+                  onOpenChat={onOpenChat ? openChatFromDetail : undefined}
                 />
               </section>
             )}
@@ -358,21 +431,15 @@ export function LiveChatView({
               onOpenSkillDef={openSkill}
               onOpenAgentDef={openAgent}
               onOpenTeam={teamName => setOverlay({ kind: 'team', teamName })}
-              onLocateTurn={turn => {
-                if (!overlay) {
-                  jumpToTurnRef.current?.(turn);
-                  return;
-                }
-                pendingTurn.current = turn;
-                closeOverlay();
-              }}
+              onLocateTurn={(_turn, uuid) => locateRailTurn(uuid)}
               onUsePrompt={insertRailPrompt}
               usePromptHint="Add to your draft without sending"
+              usePromptDisabled={promptUnavailable}
               onOpenFile={openFile}
               onOpenMemory={(path, fallback) => setOverlay({ kind: 'memory', path, fallback })}
-              openFile={overlay?.kind === 'file' ? overlay.rel : null}
+              openFile={openFileRel}
               showVitals={false}
-              sdkStatus={permId ? 'waiting' : chat.streaming ? 'busy' : undefined}
+              sdkStatus={sdkStatus}
             />
           )}
         </div>

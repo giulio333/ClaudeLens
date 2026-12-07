@@ -457,6 +457,7 @@ export function MissionRail({
   onOpenExchange,
   onUsePrompt,
   usePromptHint = 'Open Terminal and add to its input without sending',
+  usePromptDisabled = false,
   onOpenFile,
   onOpenMemory,
   openFile,
@@ -485,8 +486,10 @@ export function MissionRail({
   onOpenTeam: (teamName: string) => void;
   /** Scroll the Lens transcript to a turn. A QUESTIONS row lands here rather
    *  than in an overlay: the ask, its options and the answer that was picked are
-   *  already drawn in the transcript, and a generic tool panel would show less. */
-  onLocateTurn: (turnN: number) => void;
+   *  already drawn in the transcript, and a generic tool panel would show less.
+   *  `uuid` is the turn's message, for a host whose column numbers turns over
+   *  another read of the session (the SDK chat's stream). */
+  onLocateTurn: (turnN: number, uuid?: string) => void;
   /** Open the exchange a conversation in the messages dock belongs to (#280)
    *  — this session and the other one, both sides in order. A thread with no
    *  id to join on (an agent inside this session) locates its latest turn
@@ -494,6 +497,9 @@ export function MissionRail({
   onOpenExchange?: (msgId: string) => void;
   onUsePrompt: (text: string) => Promise<void>;
   usePromptHint?: string;
+  /** The prompt cannot take text now (the SDK chat mid-turn, or locked by a
+   *  terminal): the Notes and Playbook buttons that would add it are off. */
+  usePromptDisabled?: boolean;
   /** Open a project file (path relative to `realPath`) in the frame's wide
    *  overlay. Unset — a remote pane — the files panel is not offered: the
    *  host's folder is often the same path as a local one. */
@@ -513,8 +519,9 @@ export function MissionRail({
    *  has no pill, so there the line stays and this rail remains the only place
    *  any of the three is stated. */
   showVitals?: boolean;
-  /** The SDK runner reports active turns outside the CLI session registry. */
-  sdkStatus?: 'busy' | 'waiting';
+  /** The SDK chat's own status: its session is not in the CLI registry. Unset,
+   *  the registry says. */
+  sdkStatus?: 'busy' | 'waiting' | 'idle';
   /** A session read from another machine (#294): the transcript, the status
    *  and the spend come from here, and nothing about the project is read on
    *  this machine — tasks, teams, memory, sub-agents, definitions, the
@@ -674,6 +681,12 @@ export function MissionRail({
   );
 
   const processed = useMemo(() => (messages ? buildProcessedMessages(messages) : []), [messages]);
+  // A turn number is a position in this rail's read, so the turn's message goes
+  // with it for a column that reads the session another way.
+  const locateTurn = useCallback(
+    (turnN: number) => onLocateTurn(turnN, processed[turnN - 1]?.msg.uuid),
+    [onLocateTurn, processed]
+  );
   const agents = useMemo(
     () => correlateSessionAgents(processed, subagentMetas ?? []),
     [processed, subagentMetas]
@@ -894,7 +907,7 @@ export function MissionRail({
       else if (s.skill.skill) onOpenSkillDef(s.skill.skill);
       else if (s.skill.group) onOpenTool(s.skill.group);
     } else if (s.kind === 'question') {
-      onLocateTurn(s.turnN);
+      locateTurn(s.turnN);
     } else if (s.kind === 'change') {
       onOpenChange(s.change);
     } else if (s.kind === 'memory' || s.kind === 'web') {
@@ -1278,6 +1291,7 @@ export function MissionRail({
           onClose={closeNotes}
           onUse={onUsePrompt}
           useHint={usePromptHint}
+          useDisabled={usePromptDisabled}
         />
       )}
       {playbookOpen && (
@@ -1290,6 +1304,7 @@ export function MissionRail({
           onUse={onUsePrompt}
           railTitled
           useHint={usePromptHint}
+          useDisabled={usePromptDisabled}
         />
       )}
       <div
@@ -1440,7 +1455,7 @@ export function MissionRail({
           threads={threads}
           now={now}
           onOpenExchange={remote ? undefined : onOpenExchange}
-          onLocateTurn={onLocateTurn}
+          onLocateTurn={locateTurn}
         />
 
         {/* The branch — the session's standing setup, pinned under the stream.
