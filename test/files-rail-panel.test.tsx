@@ -282,7 +282,7 @@ it('offers no files panel to a remote pane', async () => {
       onOpenSkillDef={vi.fn()}
       onOpenAgentDef={vi.fn()}
       onOpenTeam={vi.fn()}
-      onLocateTurn={vi.fn()}
+      onLocateMessage={vi.fn()}
       onUsePrompt={vi.fn(async () => {})}
       onOpenFile={vi.fn()}
       remote={{ hostName: 'devbox', messages: CHAT, status: 'idle', summary: null }}

@@ -228,6 +228,43 @@ describe('reading a streamed turn', () => {
     expect(input().value).toBe('Keep this draft');
   });
 
+  it('shows the files the chat read on the left edge, as the Lens does', async () => {
+    mount();
+    await startTurn();
+    expect(screen.queryByRole('navigation', { name: 'Files read' })).toBeNull();
+    stream([
+      {
+        uuid: 'b1',
+        role: 'assistant',
+        timestamp: AT,
+        model: MODEL,
+        content: [
+          {
+            type: 'tool_use',
+            id: 'toolu_read1',
+            name: 'Read',
+            input: { file_path: '/projects/acme/src/b.ts' },
+          },
+        ],
+      },
+      {
+        uuid: 'b2',
+        role: 'user',
+        timestamp: AT,
+        content: [
+          {
+            type: 'tool_result',
+            toolUseId: 'toolu_read1',
+            content: '1\u2192export const b = 1;',
+            isError: false,
+          },
+        ],
+      },
+    ]);
+    endTurn();
+    expect(await screen.findByRole('navigation', { name: 'Files read' })).toBeTruthy();
+  });
+
   it("shows a tool-only Edit's diff at the foot of the turn before it", async () => {
     mount();
     await startTurn();

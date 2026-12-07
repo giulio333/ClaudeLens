@@ -34,7 +34,7 @@ export function ChatView({
   onOpenTool,
   fileOpenerFor,
   embedded = false,
-  jumpToTurnRef,
+  jumpToMessageRef,
   focusMessageUuid,
   remote,
   waiting,
@@ -56,10 +56,9 @@ export function ChatView({
   /** Opens a file the session read in the Files viewer of the frame around the
    *  embedded view; undefined for a path it cannot open. */
   fileOpenerFor?: (path: string) => (() => void) | undefined;
-  /** Imperative handle exposed to an outside navigator (the v2 Outline column):
-   *  set to this view's `jumpToTurn` so a session-outline row can scroll the
-   *  embedded transcript to a turn. Null while unmounted / Terminal mode. */
-  jumpToTurnRef?: MutableRefObject<((n: number) => void) | null>;
+  /** Imperative handle for an outside navigator (Mission Control's rail): set
+   *  to a jump to the turn holding a message, by uuid. Null while unmounted. */
+  jumpToMessageRef?: MutableRefObject<((uuid: string) => boolean) | null>;
   /** Rendered inside the unified Terminal/Lens view: drop the own TopBar (the
    *  unified frame provides chrome + the Terminal↔Lens switch) and the composer
    *  — this surface is read-only, the live session belongs to the terminal's
@@ -342,7 +341,7 @@ export function ChatView({
           onOpenSkill={onOpenSkill}
           onOpenAgent={onOpenAgent}
           fileOpenerFor={fileOpenerFor}
-          jumpToTurnRef={jumpToTurnRef}
+          jumpToMessageRef={jumpToMessageRef}
           focusMessageUuid={focusMessageUuid}
           waiting={waiting}
           onDelete={remote ? undefined : () => setShowDelete(true)}

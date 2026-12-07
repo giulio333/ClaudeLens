@@ -153,7 +153,7 @@ function mountRail(remote?: React.ComponentProps<typeof MissionRail>['remote']) 
             onOpenSkillDef={onOpenSkillDef}
             onOpenAgentDef={vi.fn()}
             onOpenTeam={vi.fn()}
-            onLocateTurn={vi.fn()}
+            onLocateMessage={vi.fn()}
             onUsePrompt={vi.fn(async () => {})}
             onOpenFile={vi.fn()}
             remote={remote}

@@ -511,19 +511,19 @@ export function TerminalMissionControl({
   }, []);
 
   // Imperative scroll handle into the embedded Lens transcript — a rail row
-  // calls it to jump to a turn (set by ChatView, null in Terminal mode).
-  const jumpToTurnRef = useRef<((n: number) => void) | null>(null);
-  const jumpToTurn = useCallback(
-    (turnN: number) => {
+  // calls it to jump to the turn holding a message (set by ChatView).
+  const jumpToMessageRef = useRef<((uuid: string) => boolean) | null>(null);
+  const locateMessage = useCallback(
+    (uuid: string) => {
       if (view === 'lens') {
-        jumpToTurnRef.current?.(turnN);
+        jumpToMessageRef.current?.(uuid);
         return;
       }
       // Coming from Terminal: reveal the Lens first, then scroll once the
       // transcript is on screen (it stays mounted under display:none, so the ref
       // is already wired — only its visibility flips this frame).
       setView('lens');
-      requestAnimationFrame(() => jumpToTurnRef.current?.(turnN));
+      requestAnimationFrame(() => jumpToMessageRef.current?.(uuid));
     },
     [view, setView]
   );
@@ -1082,7 +1082,7 @@ export function TerminalMissionControl({
                   // and this bar would have no idea a tool is open to crumb it.
                   onOpenTool={group => setOverlay({ kind: 'tool', group })}
                   fileOpenerFor={fileOpenerFor}
-                  jumpToTurnRef={jumpToTurnRef}
+                  jumpToMessageRef={jumpToMessageRef}
                   focusMessageUuid={focusMessageUuid}
                   waiting={waiting}
                 />
@@ -1134,7 +1134,7 @@ export function TerminalMissionControl({
             onOpenTeam={teamName => setOverlay({ kind: 'team', teamName })}
             // A QUESTIONS row locates its turn in the Lens, which reveals the
             // Lens first when we're on Terminal.
-            onLocateTurn={jumpToTurn}
+            onLocateMessage={locateMessage}
             // A MESSAGES row opens the exchange the way the bubbles do: the
             // session is this one, whichever side of the message it was on.
             onOpenExchange={

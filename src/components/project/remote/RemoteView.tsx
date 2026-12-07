@@ -455,7 +455,7 @@ function RemoteSessionView({
     return Number.isFinite(saved) && saved >= RAIL_MIN && saved <= RAIL_MAX ? saved : RAIL_DEFAULT;
   });
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const jumpToTurnRef = useRef<((n: number) => void) | null>(null);
+  const jumpToMessageRef = useRef<((uuid: string) => boolean) | null>(null);
   const { host, dir, mode } = session;
   // Only a session has something to read: `claude update` is the terminal alone.
   const withLens = mode === 'claude';
@@ -503,10 +503,10 @@ function RemoteSessionView({
   );
   const transcript = useMemo(() => remoteTranscript(lens, host.name), [lens, host.name]);
   const chatSession = useMemo(() => remoteSessionSummary(lens), [lens]);
-  const jumpToTurn = useCallback(
-    (turnN: number) => {
+  const locateMessage = useCallback(
+    (uuid: string) => {
       setView('lens');
-      requestAnimationFrame(() => jumpToTurnRef.current?.(turnN));
+      requestAnimationFrame(() => jumpToMessageRef.current?.(uuid));
     },
     [setView]
   );
@@ -595,7 +595,7 @@ function RemoteSessionView({
                     transcript={transcript}
                     session={chatSession}
                     onOpenTool={group => setOverlay({ kind: 'tool', group })}
-                    jumpToTurnRef={jumpToTurnRef}
+                    jumpToMessageRef={jumpToMessageRef}
                     onBack={onLeave}
                   />
                 </div>
@@ -635,7 +635,7 @@ function RemoteSessionView({
               onOpenSkillDef={noop}
               onOpenAgentDef={noop}
               onOpenTeam={noop}
-              onLocateTurn={jumpToTurn}
+              onLocateMessage={locateMessage}
               onUsePrompt={noPrompt}
               showVitals={view === 'terminal'}
               remote={

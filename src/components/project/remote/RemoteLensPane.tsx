@@ -21,7 +21,7 @@ export function RemoteLensPane({
   transcript,
   session,
   onOpenTool,
-  jumpToTurnRef,
+  jumpToMessageRef,
   onBack,
 }: {
   lens: RemoteLensState | null;
@@ -30,7 +30,7 @@ export function RemoteLensPane({
   transcript: RemoteTranscript | undefined;
   session: SessionSummary | null;
   onOpenTool: (group: ToolGroup) => void;
-  jumpToTurnRef: MutableRefObject<((n: number) => void) | null>;
+  jumpToMessageRef: MutableRefObject<((uuid: string) => boolean) | null>;
   onBack: () => void;
 }) {
   // A question from ssh outranks the transcript. A retry, or the restart a lost
@@ -52,7 +52,7 @@ export function RemoteLensPane({
             remote={transcript}
             onBack={onBack}
             onOpenTool={onOpenTool}
-            jumpToTurnRef={jumpToTurnRef}
+            jumpToMessageRef={jumpToMessageRef}
           />
         </div>
       ) : (
