@@ -24,13 +24,26 @@ function hasBackend(): boolean {
   return typeof window !== 'undefined' && !!window.electronAPI?.prefs;
 }
 
-// Fire-and-forget mirror of a hook write to the on-disk store. `value` is the
-// already-parsed structure (array/object), not the JSON string.
+const SAVE_ERROR_EVENT = 'cl-prefs-save-error';
+
+export function onPrefsSaveError(listener: (detail: string) => void): () => void {
+  const handleError = (event: Event) => listener((event as CustomEvent<string>).detail);
+  window.addEventListener(SAVE_ERROR_EVENT, handleError);
+  return () => window.removeEventListener(SAVE_ERROR_EVENT, handleError);
+}
+
+// Mirror the value to disk without blocking the local preference update.
 export function persistToDisk(key: string, value: unknown): void {
   if (!hasBackend()) return;
-  window.electronAPI.prefs.set(key, value).catch(() => {
-    /* best-effort: localStorage already holds the value for this session */
-  });
+  const reportError = (detail: string) => {
+    window.dispatchEvent(new CustomEvent(SAVE_ERROR_EVENT, { detail }));
+  };
+  window.electronAPI.prefs.set(key, value).then(
+    ({ error }) => {
+      if (error) reportError(error);
+    },
+    () => reportError('The preference store is unavailable.')
+  );
 }
 
 // Load on-disk prefs into localStorage once at startup. For each known key:

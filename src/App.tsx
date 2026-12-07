@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useDataChangedRefetch } from './hooks/useIPC';
-import { hydratePrefs } from './hooks/prefsBackend';
+import { hydratePrefs, onPrefsSaveError } from './hooks/prefsBackend';
 import { ThemeProvider } from './hooks/ThemeProvider';
 import ProjectOverview from './tabs/ProjectOverview';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -9,12 +9,15 @@ import { WhatsNewDialog } from './components/WhatsNewDialog';
 
 export default function App() {
   useDataChangedRefetch();
+  const [prefsSaveError, setPrefsSaveError] = useState<string | null>(null);
 
   // Load persisted UI state (pinned projects/sessions, tags, theme) from disk
   // into localStorage once at startup, and migrate any localStorage-only data
   // from older builds. See hooks/prefsBackend.ts.
   useEffect(() => {
+    const unsubscribe = onPrefsSaveError(setPrefsSaveError);
     void hydratePrefs();
+    return unsubscribe;
   }, []);
 
   return (
@@ -97,6 +100,17 @@ export default function App() {
             <ProjectOverview />
           </ErrorBoundary>
         </main>
+
+        {prefsSaveError && (
+          <div className="flex shrink-0 items-center gap-3 border-t border-[var(--cl-line)] bg-[var(--cl-paper-2)] px-4 py-2 text-sm">
+            <p className="min-w-0 flex-1 break-words" role="alert">
+              <strong>Could not save your preferences.</strong> {prefsSaveError}
+            </p>
+            <button type="button" className="cl-btn-ghost" onClick={() => setPrefsSaveError(null)}>
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Passive "new release on GitHub" notice — bottom-left, per-version skip. */}
         <UpdateBanner />
