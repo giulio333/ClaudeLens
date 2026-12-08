@@ -28,7 +28,7 @@ import { join } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 import { readChatSession } from '../electron/modules/session-reader';
 import { CONTENT_BLOCKS, unknown } from '../scripts/transcript-manifest.mjs';
-import { runCensus, diffCensus } from '../scripts/transcript-census.mjs';
+import { runCensus, diffCensus, toBaseline } from '../scripts/transcript-census.mjs';
 
 /** Every block type the census has observed, with a minimal well-formed body.
  *  Adding an entry here is how a newly-observed block type gets a claim. */
@@ -414,6 +414,19 @@ describe('a shape can be recorded as looked-at-but-undecided', () => {
     // early accept silences a row type nobody looked at.
     const accepted = { axes: { rowType: ['mystery-row'] }, keyPaths: [] };
     expect(diffCensus(census, accepted).drift.map(d => d.value)).toContain('mystery-row');
+  });
+
+  it('is not forgotten by census:accept when the corpus no longer holds it', async () => {
+    writeTranscript('s.jsonl', [{ type: 'user', uuid: 'u1', message: { role: 'user' } }]);
+    const census = await runCensus(dir, true);
+
+    // Claude Code prunes old transcripts, so a field recorded once can be gone
+    // from today's corpus. Rewriting the baseline from the corpus alone dropped
+    // it, and it was reported as new when it turned up again.
+    const previous = { axes: { rowType: ['continued-in'] }, keyPaths: ['continued-in.sessionId'] };
+    const next = toBaseline(census, previous);
+    expect(next.keyPaths).toContain('continued-in.sessionId');
+    expect(next.axes.rowType).toEqual(expect.arrayContaining(['continued-in', 'user']));
   });
 
   it('stays visible instead of being retired', async () => {

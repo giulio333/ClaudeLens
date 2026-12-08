@@ -272,11 +272,22 @@ function loadBaseline() {
 }
 
 /** Baseline shape: sorted names only. No counts — they change every run and
- *  would make every diff dirty — and no values beyond the discriminants. */
-function toBaseline(census) {
+ *  would make every diff dirty — and no values beyond the discriminants.
+ *
+ *  Merged into the previous baseline, never written over it. The corpus
+ *  rotates: Claude Code prunes old transcripts, so a field seen once may be
+ *  absent from today's files. Rewriting the baseline from the corpus alone
+ *  forgot it, and it came back later reported as new.
+ *
+ *  @param {{ axes?: Record<string, string[]>, keyPaths?: string[] }} [previous]
+ *  @returns {{ axes: Record<string, string[]>, keyPaths: string[] }} */
+export function toBaseline(census, previous = { axes: {}, keyPaths: [] }) {
+  const merge = (seen, before = []) => [...new Set([...before, ...seen])].sort();
   const axes = {};
-  for (const axis of AXES) axes[axis.key] = [...census.counts[axis.key].keys()].sort();
-  return { axes, keyPaths: [...census.keyPaths].sort() };
+  for (const axis of AXES) {
+    axes[axis.key] = merge(census.counts[axis.key].keys(), previous.axes?.[axis.key]);
+  }
+  return { axes, keyPaths: merge(census.keyPaths, previous.keyPaths) };
 }
 
 /**
@@ -457,7 +468,7 @@ async function main() {
   const census = await runCensus(root, root.includes(EXERCISE_MARKER));
 
   if (argv.includes('--update-baseline')) {
-    const baseline = toBaseline(census);
+    const baseline = toBaseline(census, loadBaseline());
     writeFileSync(BASELINE_PATH, JSON.stringify(baseline, null, 2) + '\n', 'utf8');
     const total = Object.values(baseline.axes).reduce((a, v) => a + v.length, 0);
     console.log(
