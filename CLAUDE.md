@@ -62,8 +62,8 @@ oddly; it holds the procedure.
   `parseContentArray` drops.
 - The manifest records **decisions**: every shape is `read` (naming the module), `ignored` (with
   the reason), `candidate` (not read, and it should be) or `unknown` (the rows do not say enough
-  to decide). Write the verdict, then `npm run census:accept`: it writes everything seen into the
-  baseline, verdict or not, so a shape or field accepted without a verdict never comes back.
+  to decide). Write the verdict, then `npm run census:accept`. A shape without a verdict comes back on
+  every run; a field is diffed against the baseline alone, so accepting retires it for good.
 - Only discriminant values are ever recorded — the corpus is the user's real work. A map keyed by
   data (file paths, model ids, question text) collapses to `{*}`.
 - `scripts/transcript-exercise.mjs --yes` spends real model turns to provoke shapes; it is never

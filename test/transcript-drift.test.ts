@@ -406,6 +406,16 @@ describe('a shape can be recorded as looked-at-but-undecided', () => {
     expect(asTriaged.drift.map(d => d.value)).not.toContain('mystery-row');
   });
 
+  it('comes back without a verdict even after census:accept wrote it into the baseline', async () => {
+    writeTranscript('s.jsonl', [{ type: 'mystery-row', uuid: 'm1' }]);
+    const census = await runCensus(dir, true);
+
+    // Accepting records every shape it saw. Only a verdict may retire one, or an
+    // early accept silences a row type nobody looked at.
+    const accepted = { axes: { rowType: ['mystery-row'] }, keyPaths: [] };
+    expect(diffCensus(census, accepted).drift.map(d => d.value)).toContain('mystery-row');
+  });
+
   it('stays visible instead of being retired', async () => {
     writeTranscript('s.jsonl', [{ type: 'mystery-row', uuid: 'm1' }]);
     const census = await runCensus(dir, true);

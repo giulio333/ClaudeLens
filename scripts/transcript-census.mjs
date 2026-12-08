@@ -282,7 +282,8 @@ function toBaseline(census) {
 /**
  * What neither the manifest nor the baseline accounts for.
  *
- * `drift`     — seen on disk, no manifest entry and not in the baseline. New.
+ * `drift`     — seen on disk with no manifest entry. A shape stays here until it gets
+ *               a verdict: the baseline never retires one.
  * `known`     — a manifest entry that is not `read`: the standing backlog.
  * `stale`     — in the manifest but absent from the corpus: either removed
  *               upstream or never present here. Reported, never fatal.
@@ -300,13 +301,12 @@ export function diffCensus(census, baseline, overrides = {}) {
 
   for (const axis of AXES) {
     const seen = census.counts[axis.key];
-    const wasSeen = new Set(baseline.axes?.[axis.key] ?? []);
     const table = overrides[axis.key] ? { ...axis.table, ...overrides[axis.key] } : axis.table;
 
     for (const [value, count] of [...seen].sort((a, b) => b[1] - a[1])) {
       const entry = table[value];
       if (!entry) {
-        if (!wasSeen.has(value)) drift.push({ axis: axis.key, label: axis.label, value, count });
+        drift.push({ axis: axis.key, label: axis.label, value, count });
         continue;
       }
       if (entry.verdict !== 'read') {
