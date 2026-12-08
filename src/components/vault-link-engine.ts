@@ -66,7 +66,7 @@ export const VaultLinksApiContext = createContext<VaultLinksApi | null>(null);
 export const VaultLinkStatesContext =
   createContext<ReadonlyMap<string, VaultLinkState>>(EMPTY_STATES);
 
-/** Must match `MAX_VAULT_TARGETS` in `electron/main.ts`, which truncates past it. */
+/** Must match `MAX_VAULT_TARGETS` in `electron/ipc/sessions.ts`, which truncates past it. */
 const BATCH_SIZE = 64;
 
 /**

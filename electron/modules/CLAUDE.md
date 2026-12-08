@@ -1,7 +1,9 @@
 # electron/modules/ — main-process modules
 
-Pure functions, except the writers (`memory-writer`, `agents-writer`, `skills-writer`,
-`studio-writer`) and the stores. What each module does is in its code, its comments and its test
+Mostly pure readers. The exceptions write, delete or spawn: the writers (`memory-writer`,
+`agents-writer`, `skills-writer`, `studio-writer`, `writeClaudeMdFile`), the stores, the deleters
+(`session-deleter`, `project-purger`) and the process owners (`terminal-manager`, `chat-runner`,
+`live-monitor`). What each module does is in its code, its comments and its test
 under `test/`; this file keeps the rules that span modules and the traps a reader would not guess.
 
 ## Reading Claude Code's files
@@ -12,7 +14,7 @@ under `test/`; this file keeps the rules that span modules and the traps a reade
 - **Main-process I/O is async**, through `safe-fs.ts` (`readTextFile`). A sync read of a project
   path froze the whole app on an iCloud dataless file.
 - **One enumerator of a project's transcripts**: `listProjectSessionFiles` in `session-files.ts`,
-  which knows both layouts (`<hash>/sessions/*.jsonl` when present, else `<hash>/*.jsonl`) and is
+  which knows both layouts (`<hash>/sessions/*.jsonl` when that holds any, else `<hash>/*.jsonl`) and is
   non-recursive. Never `**/*.jsonl`, which also matches the `subagents/` sidecars (#95).
 - **The project folder name is lossy.** Claude Code folds every non-alphanumeric character to `-`
   (`encodeProjectHash` in `electron/utils.ts`), so `hashToPath` is a guess. The real cwd comes from
@@ -25,13 +27,16 @@ under `test/`; this file keeps the rules that span modules and the traps a reade
   - `getSessionMessages` returns one `parentUuid` chain: a fork resolved the wrong way, or the
     history before a `/compact`, is missing. `withRowsTheSdkChainMissed` puts the rows back from
     the file.
+  - Since SDK 0.3.293 it also returns the `isMeta` rows that carry an `origin`; the session read
+    drops them (`is_meta`), because the second pass below draws them already.
   - It returns only the `message` of chat rows. Row fields (`effort`, `origin`, `gitBranch`),
     `toolUseResult` (`bashEditDiff`, `structuredPatch`, an `Artifact` publish, a `SendMessage`
     `msg_id`), `isMeta` rows (skill expansions, #246) and non-chat rows (`queue-operation` removes,
     #245; `worktree-state`, which has no uuid and is stamped on the next assistant turn) come from
     the second pass of `transcript-extras.ts` over the same file.
-- **One parse decides what a message is**: `parseChatSessionText` + `parseTranscriptExtras`, shared
-  by the transcript view, conversation search and the remote Lens. Two readers with different rules
+- **One parse decides what a message in a file is**: `parseChatSessionText` + `parseTranscriptExtras`,
+  shared by the transcript view (for the rows the SDK chain missed), conversation search, the remote
+  Lens, the playbook and the digest. Two readers with different rules
   disagree in front of the user.
 - Messages from other sessions (`origin`, #274): draw `origin.body`, never the row's `content`,
   which wraps the message in a preamble written for Claude. A `peer` sent by an agent of this
@@ -41,7 +46,7 @@ under `test/`; this file keeps the rules that span modules and the traps a reade
   the CLI rewrites the file on status transitions only. Stale entries are dropped by a pid probe
   plus a `ps` pid-reuse check, and `isClaudeCliCommand` judges the executable, never the word
   "claude" in a command line. `process-scanner` is the fallback only when the directory holds no
-  files at all.
+  `.json` entry at all.
 - `live-monitor` (#194): given a session id it attaches to that transcript or reports `pending`,
   never another session's file. Compare basenames: chokidar reports resolved paths (`/private/var`).
 - Background jobs (`~/.claude/jobs`): `state` is an outcome name and latches; what a job is doing
@@ -65,7 +70,8 @@ under `test/`; this file keeps the rules that span modules and the traps a reade
   offset are two halves of one statement. Context window sizes are a per-model list from Claude
   Code's catalog (`electron/shared/context-window.ts`), never a per-family rule.
 - No full-text index, by design (`session-search`, `session-exchange`): a raw substring reject skips
-  most files without parsing, and it must never produce a false negative (`prefilterNeedle`). Tool
+  most files without parsing (`prefilterNeedle` in search, `HALF_NEEDLE` in exchange), and it must
+  never produce a false negative. Tool
   input and output are not searched.
 
 ## Pricing (`cost-tracker.ts`)
@@ -97,14 +103,19 @@ under `test/`; this file keeps the rules that span modules and the traps a reade
   `history.jsonl`/`.claude.json` here. Its unit is a path subtree, so `refusePurge` declines a plan
   with more than one `dir: …/projects/<hash>` row (never counted from `config:`) or one it cannot
   parse. The renderer passes a hash, never a path. On timeout the CLI is detached, not killed — a
-  kill is a partial deletion — and the result is read from disk.
+  kill is a partial deletion — the paths are re-read from disk, and the verdict stays `unknown`.
 - **Duplicate projects are read-only, for good.** The merge (`projects:planMerge`/`executeMerge`)
   was removed: the match is a guess, and a wrong merge destroys real history. Do not bring it back.
+- Our own state lives under `claudelensDir()`, which a dev build switches to `~/.claudelens-dev`
+  after the modules load: call it on each use, never keep it in a module constant.
 - Our own stores (`remote-hosts-store`, `playbook-store`) write atomically and refuse a file that
   exists but does not parse rather than overwrite it.
 
 ## The chat and the CLI
 
+- The `claude` CLI is launched through `spawnClaude`/`execClaude` (`claude-cli.ts`), never with
+  `shell: true`: the Windows `.cmd` shim needs cross-spawn. `execClaude` kills on timeout by default; a
+  command that deletes passes `onTimeout: 'detach'`.
 - `chat-runner.ts`: the SDK's types come from the dynamic `import()` — no top-level `import type`,
   which the CommonJS build cannot resolve. Sub-agent traffic (`parent_tool_use_id`) is dropped from
   the live stream. A `<synthetic>` local-command output (`/context`, `/usage`) is never persisted,
@@ -134,7 +145,7 @@ under `test/`; this file keeps the rules that span modules and the traps a reade
 - Event names and fixed props only — never `~/.claude` content. Opt-out means zero egress.
 - POSTed with Node's `https`, not `@aptabase/electron`: `electron.net` makes Chromium open its
   cookie store, which asks for the macOS Keychain at launch.
-- Errors: `uncaughtExceptionMonitor` (observes without swallowing), and deliberately no
+- Errors: `uncaughtExceptionMonitor` in `main.ts` (observes without swallowing), and deliberately no
   `unhandledRejection` listener, which would make rejections non-fatal. Every message and stack
   goes through `electron/shared/error-redact.ts` first — that scrubber is the load-bearing part. A
   `403` (quota) latches reporting off for the run.

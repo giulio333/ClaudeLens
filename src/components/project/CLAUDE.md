@@ -15,8 +15,9 @@ file e il suo test.
   Duplicates.
 - `memory/` — topic e grafo dei `[[wikilink]]`; `studio/` — Agent Studio sui workflow `.js`;
   `monitor/` — i processi vivi; `notebook/` — una sessione per volta (beta); `agents-live/` — i job in background; `shared/` — atomi e dialog
-  condivisi. `search/`, `exchange/`, `remote/`, `files/`, `settings/`, `plugins/`, `teams/`,
-  `workflows/`, `plans/`, `tasks/`: una vista ciascuna.
+  condivisi; `sessions/` — menu di riga e tag delle sessioni. `search/`, `exchange/`, `remote/`,
+  `files/`, `settings/`, `plugins/`, `teams/`, `workflows/`, `plans/`, `tasks/`, `agents/`, `skills/`,
+  `mcp/`, `claudemd/`, `analytics/`, `ai-assistant/`: una vista (o due) ciascuna.
 
 ## Navigazione
 
@@ -58,7 +59,8 @@ file e il suo test.
 - **Chat SDK live**: tutto lo stato è in `useLiveChat`, `ChatComposer` è solo presentazione. Il
   resume semina il transcript con una lettura da disco al mount, mai con una query osservata (niente
   refetch a metà turno). Con la sessione viva in un terminale il composer è bloccato: risponderle
-  gareggerebbe col CLI sullo stesso file.
+  gareggerebbe col CLI sullo stesso file; lì (`followDisk`) la lettura si ripete fra un turno e
+  l'altro, ed è voluto.
 - **Approvazioni**: la serratura è il main (`electron/modules/chat-permissions.ts`), non il dialog.
   Nessuna scorciatoia approva, con `defaultToNo` il focus parte su Deny, e il dialog è keyed per
   `requestId`.

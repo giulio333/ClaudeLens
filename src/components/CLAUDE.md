@@ -22,8 +22,9 @@ are easy to break.
 - A chip has three states: solid (the project has the file), dashed (nothing answers to the name),
   plain (the lookup is in flight or failed — not knowing must not read as "missing"). Resolution is
   in the main process (`electron/modules/vault-index.ts`).
-- `VaultLinksProvider` is mounted by `ChatView` and `LiveChatView` and deliberately not higher: the
-  memory views carry wikilinks that point at topics, not project files. Outside a provider
+- `VaultLinksProvider` is mounted by `ChatView`, `LiveChatView` and the Files page (`FileViewer`),
+  and deliberately not higher: the memory views carry wikilinks that point at topics, not project
+  files. Outside a provider
   `Markdown` renders `[[…]]` exactly as before.
 - `rehype-wikilinks` catches prose and an inline code span that is entirely one link, never
   descends into `<pre>`, and **must run before `rehypeHighlight`**. `lib/wikilinks.ts` strips fences
@@ -49,8 +50,9 @@ are easy to break.
 
 - `UpdateBanner.tsx`: no auto-install, because the app ships without a Developer ID signature. The
   Claude Code notice reads the installed CLI (`useClaudeCodeVersion` → `claude --version`), never
-  the SDK handshake's bundled version; an unknown version is never treated as outdated, and
-  dismissing it pins the required version, so a raised requirement brings it back.
+  the SDK handshake's bundled version; an unknown version is never treated as outdated. "Don't
+  remind me" pins the required version, so a raised requirement brings it back; the ✕ hides it for
+  this run only.
 - `NotificationToaster.tsx` never navigates on its own. `onDismiss` takes the id instead of being
   pre-bound, because it is a dependency of the dismiss timer; hover pauses both the timer and its
   bar.

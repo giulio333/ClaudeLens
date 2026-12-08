@@ -12,7 +12,7 @@ import { PromptPlaybook } from './PromptPlaybook';
  *  `canUseTool`, so a tool that isn't auto-approved pops an in-app Allow / Always
  *  / Deny dialog instead of being silently denied. The labels reflect that.
  *
- *  Default is `default` (see RESUME_PERMISSION_MODE in main.ts) — every action
+ *  Default is `default` (see RESUME_PERMISSION_MODE in electron/ipc/chat.ts) — every action
  *  asks, matching the live terminal chat. */
 const PERMISSION_OPTIONS = [
   {

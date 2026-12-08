@@ -25,7 +25,7 @@ it, and what a test proves in the test itself.
 ## Tests
 
 Vitest, under `test/`. CI (`.github/workflows/ci.yml`) runs format:check + typecheck + lint +
-test + build on every push and PR.
+test + build on every push to `main` and on every PR.
 
 - **Node 22 and 24 both**, because `engines` says `>=22`. A bound that describes an allocation is
   `Buffer.poolSize`, never a literal that happens to match it on one version (#258).
@@ -34,8 +34,8 @@ test + build on every push and PR.
   (`resetParseCache`, `resetSessionTails`, `resetSessionReadCache`, …) is reset there too.
   Reproduce a red run with the seed it prints: `npx vitest run --sequence.seed=<n>`.
 - Prefer integration to mocks. `session-sdk-*` and `subagents-fork` run the real Agent SDK over
-  files on disk (no model turn, no API key); the `remote-*` tests run the real connect script
-  through every login shell the machine has, against a stub `claude` under a temp home.
+  files on disk (no model turn, no API key); `remote-ssh*` and `remote-watch` run the real
+  connect script through every login shell the machine has, against a stub `claude` under a temp home.
 - **Renderer tests** run in jsdom — opt in per file with a `// @vitest-environment jsdom`
   docblock; the default stays `node` — against the fake preload bridge
   `test/helpers/fake-electron-api.ts`: request methods are `vi.fn()`s returning the
@@ -61,9 +61,9 @@ oddly; it holds the procedure.
 - `npm run census:replay` — what we read wrong: a sweep for content blocks that
   `parseContentArray` drops.
 - The manifest records **decisions**: every shape is `read` (naming the module), `ignored` (with
-  the reason) or `candidate` (not read, and it should be). Write the verdict, then
-  `npm run census:accept`. Without a verdict the finding returns on every run; with
-  `census:accept` a field finding is retired for good.
+  the reason), `candidate` (not read, and it should be) or `unknown` (the rows do not say enough
+  to decide). Write the verdict, then `npm run census:accept`: it writes everything seen into the
+  baseline, verdict or not, so a shape or field accepted without a verdict never comes back.
 - Only discriminant values are ever recorded — the corpus is the user's real work. A map keyed by
   data (file paths, model ids, question text) collapses to `{*}`.
 - `scripts/transcript-exercise.mjs --yes` spends real model turns to provoke shapes; it is never
@@ -90,7 +90,8 @@ Before creating a GitHub Release, in order:
 
 - **Binaries are built by CI**: pushing the `v*` tag (which `gh release create` does) runs
   `.github/workflows/release.yml` — macOS x64 + arm64, Windows, Linux, about 9 minutes — and
-  uploads them to the existing Release without touching its notes. Don't run
+  uploads them to the existing Release, appending GitHub's generated changelog to its notes
+  (`generate_release_notes`). Don't run
   `npm run electron:build` or attach assets by hand; check with
   `gh release view vX.Y.Z --json assets`. Rebuild an existing tag with
   `gh workflow run release.yml -f tag=vX.Y.Z`.
@@ -110,9 +111,9 @@ An Electron app that reads Claude Code's local data from `~/.claude/`.
 
 **Main process**: `electron/main.ts` is only startup and lifecycle; the window, badge, tray and
 notifications are `app-window.ts`, the `~/.claude` watchers `watcher.ts`. The IPC handlers live in
-`electron/ipc/<area>.ts`, each with a `register*Ipc()` that main calls before `app.whenReady()`,
-and register through `handleIpc` (`ipc/kit.ts`) unless they need the event or answer an error
-without throwing. Nothing at the top level of those files may call `claudelensDir()`: they load
+`electron/ipc/<area>.ts`, each with a `register*Ipc()` that main calls before `app.whenReady()`.
+A handler that is a plain `try { return ok(x) } catch (e) { return err(e) }` registers through
+`handleIpc` (`ipc/kit.ts`); the rest call `ipcMain.handle` and build the envelope themselves. Nothing at the top level of those files may call `claudelensDir()`: they load
 before `useDevClaudelensDir()` runs. The namespaces are `memory`, `cost`,
 `claudeMd`, `sessions`, `rules`, `tasks`, `plans`, `workflows`, `teams`, `agents`, `skills`,
 `plugins`, `mcp`, `projects`, `live`, `ai`, `export`, `markdownFile`, `settings`, `config`,

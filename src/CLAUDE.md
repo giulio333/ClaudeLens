@@ -1,8 +1,8 @@
 # src/ — renderer
 
-The React app in the Electron renderer. `main.tsx` mounts `App` inside `React.StrictMode`; `App.tsx`
-sets up the providers and `useDataChangedRefetch()`; `tabs/ProjectOverview.tsx` is the navigation
-shell. The feature components and their rules are in `components/project/CLAUDE.md`, the shared
+The React app in the Electron renderer. `main.tsx` mounts `App` inside `React.StrictMode` and the
+`QueryClientProvider`; `App.tsx` adds the theme provider and the error boundary and calls
+`useDataChangedRefetch()`; `tabs/ProjectOverview.tsx` is the navigation shell. The feature components and their rules are in `components/project/CLAUDE.md`, the shared
 ones (`Markdown`, wikilinks, `LiveOrb`, the banners) in `components/CLAUDE.md`.
 
 ## Adding a view
@@ -20,6 +20,7 @@ ones (`Markdown`, wikilinks, `LiveOrb`, the banners) in `components/CLAUDE.md`.
   alive. Components receive `onNavigate`/`onBack`.
 - Data comes from the React Query hooks in `hooks/useIPC.ts`; `unwrap()` throws on an error result.
   `useDataChangedRefetch()` invalidates only the namespaces a `data:changed` names, and everything
-  when the event carries none.
+  when the event carries none or names one it does not know (`hooks/dataChangeScopes.ts`).
 - Theme: `hooks/useTheme.ts` + `hooks/ThemeProvider.tsx` (split for the fast-refresh rule). The
-  preference lives in `localStorage['cl-theme']` and is applied as `<html data-theme>`.
+  preference is saved to disk with the prefs (`persistToDisk`); `localStorage['cl-theme']` is only
+  its synchronous cache, so writing it alone does not stick. It is applied as `<html data-theme>`.

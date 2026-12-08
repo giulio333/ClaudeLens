@@ -71,7 +71,7 @@ import type {
 } from '../../src/types';
 import type { DerivedDescription, DuplicateGroup, UpdateInfo } from '../../src/hooks/useIPC';
 
-/** The envelope every IPC handler returns (`electron/main.ts`). */
+/** The envelope every IPC handler returns (`electron/ipc/kit.ts`). */
 type IpcResult<T> = { data: T | null; error: string | null };
 
 export const ok = <T>(data: T): IpcResult<T> => ({ data, error: null });
