@@ -41,3 +41,23 @@ export async function withTimeout<T>(
     clearTimeout(timer);
   }
 }
+
+/** A file's mtime, or 0 when it vanished between the listing and the stat: one
+ *  missing file must not cost the whole enumeration. */
+export async function safeMtimeMs(filePath: string): Promise<number> {
+  try {
+    return (await fsp.stat(filePath)).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
+/** Names of the direct child directories of `dir`; none when it is unreadable. */
+export async function childDirNames(dir: string): Promise<string[]> {
+  try {
+    const entries = await fsp.readdir(dir, { withFileTypes: true });
+    return entries.filter(e => e.isDirectory()).map(e => e.name);
+  } catch {
+    return [];
+  }
+}

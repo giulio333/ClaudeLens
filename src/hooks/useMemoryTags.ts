@@ -1,4 +1,4 @@
-import { useNamespacedTags, type NamespacedTag } from './useNamespacedTags';
+import { useNamespacedTags } from './useNamespacedTags';
 
 const STORAGE_KEY = 'cl-memory-tags';
 const EVENT = 'cl-memory-tags-changed';
@@ -8,8 +8,6 @@ const EVENT = 'cl-memory-tags-changed';
 // storage key/event/field and exposes the engine under this hook's original
 // public names. Note: useMemoryTags never exposed `createTag` or a
 // remove-from-item helper, so they are intentionally not re-exported here.
-
-export type MemoryTag = NamespacedTag;
 
 export function useMemoryTags(projectHash: string) {
   const { tags, tagCounts, tagsFor, deleteTag, renameTag, toggleTag } = useNamespacedTags(

@@ -1147,42 +1147,6 @@ body {
 .cl-row {
   position: relative;
 }
-.cl-row .cl-pin-row {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  color: var(--cl-ink-4);
-  opacity: 0;
-  transition:
-    opacity 140ms,
-    color 140ms,
-    background 140ms,
-    transform 140ms;
-  padding: 0;
-  justify-self: center;
-}
-.cl-row .cl-pin-row svg {
-  width: 13px;
-  height: 13px;
-}
-.cl-row:hover .cl-pin-row,
-.cl-row .cl-pin-row.pinned {
-  opacity: 1;
-}
-.cl-row .cl-pin-row.pinned {
-  color: var(--cl-accent);
-}
-.cl-row .cl-pin-row:hover {
-  background: oklch(0.55 0.18 40 / 0.14);
-  color: var(--cl-accent-ink);
-  transform: scale(1.08);
-}
 
 /* ── Session tags — pill (filter/picker) + plain (inline meta) ─── */
 .cl-tag {
@@ -1366,49 +1330,6 @@ body {
 }
 
 /* ── Row layout helpers ── */
-.cl-row-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.cl-row-title-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-  flex-shrink: 1;
-}
-.cl-row-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 4px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--cl-ink-4);
-  letter-spacing: 0.01em;
-  min-height: 16px;
-  flex-wrap: wrap;
-}
-.cl-row-meta-stats {
-  flex-shrink: 0;
-}
-.cl-row-meta-sep {
-  color: var(--cl-ink-4);
-  opacity: 0.45;
-}
-.cl-row-tags {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.cl-row-tag-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 .cl-row-tag-add {
   display: inline-flex;
   align-items: center;
@@ -1806,28 +1727,6 @@ body {
   color: var(--cl-accent-ink);
   background: var(--cl-glass-hover-bg);
 }
-.cl-user {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--cl-ink-3);
-  letter-spacing: 0.02em;
-}
-.cl-user .av {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--cl-ink);
-  color: var(--cl-paper);
-  font-family: var(--font-sans);
-  font-size: 10.5px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
 
 /* ── Subtabs (project scope) ── */
 .cl-subtabs {
@@ -2174,77 +2073,13 @@ body {
   z-index: 2;
 }
 
-/* LIVE chip in eyebrow */
-.cl-live-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: 4px;
-  padding: 3px 9px 3px 7px;
-  background: color-mix(in oklch, var(--cl-ok) 14%, transparent);
-  -webkit-backdrop-filter: blur(10px) saturate(var(--cl-glass-sat));
-  backdrop-filter: blur(10px) saturate(var(--cl-glass-sat));
-  border: 1px solid color-mix(in oklch, var(--cl-ok) 55%, transparent);
-  box-shadow: inset 0 1px 0 var(--cl-glass-highlight);
-  border-radius: 999px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.18em;
-  color: var(--cl-ok);
-  cursor: pointer;
-  transition:
-    background 140ms,
-    border-color 140ms,
-    transform 140ms;
-}
-.cl-live-chip:hover {
-  background: color-mix(in oklch, var(--cl-ok) 22%, transparent);
-  border-color: var(--cl-ok);
-  transform: translateY(-1px);
-}
-.cl-live-chip .dot {
-  position: relative;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--cl-ok);
-  box-shadow: 0 0 8px var(--cl-ok);
-}
-.cl-live-chip .dot .ring {
-  position: absolute;
-  inset: -3px;
-  border: 1.5px solid var(--cl-ok);
-  border-radius: 50%;
-  animation: cl-live-ring 1.8s ease-out infinite;
-}
-.cl-live-chip .label {
-  font-weight: 600;
-}
-.cl-live-chip .meta {
-  color: color-mix(in oklch, var(--cl-ok) 70%, var(--cl-ink-3));
-  letter-spacing: 0.08em;
-  padding-left: 6px;
-  border-left: 1px solid color-mix(in oklch, var(--cl-ok) 35%, transparent);
-}
-@keyframes cl-live-ring {
-  0% {
-    transform: scale(0.6);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(2.2);
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .cl-live-bar,
   .cl-live-bar::after,
   .cl-hero.is-live::before,
   .cl-hero.is-live::after,
   .cl-hero.is-live .cl-h-name .label-name,
-  .cl-hero.is-live .cl-h-name .glyph,
-  .cl-live-chip .dot .ring {
+  .cl-hero.is-live .cl-h-name .glyph {
     animation: none;
   }
 }
@@ -2608,16 +2443,6 @@ body {
 .cl-btn > * {
   position: relative;
   z-index: 2;
-}
-
-/* billing-channel suffix inside an action button: "New chat · SDK credits" */
-.cl-btn .cl-btn-sub {
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.62;
-  padding-left: 7px;
-  border-left: 1px solid currentColor;
 }
 
 /* quiet = smaller, low-emphasis action (e.g. "SDK chat" — secondary to the
@@ -3281,8 +3106,7 @@ body {
   max-width: 1180px;
   margin: 0 auto;
 }
-.cl-tool-detail-panel,
-.cl-agent-panel {
+.cl-tool-detail-panel {
   border: 1px solid var(--cl-line);
   border-radius: 8px;
   background: color-mix(in oklch, var(--cl-paper) 88%, var(--cl-paper-2));
@@ -5693,85 +5517,17 @@ body {
 }
 
 /* ──────────────────────────────────────────────────────────
-   AGENT DOCK (Focus layout, variant 4) — sub-agents collapse into
-   the control pill as an overlapping avatar cluster + count; the
-   trigger raises an agents sheet above the pill. Replaces the old
-   right-hand AgentRail so the transcript keeps the full width.
+   PILL SHEETS — the export presets and the model & effort runs
+   (`ModelDockSheet`), raised above the control pill.
    ────────────────────────────────────────────────────────── */
-.cl-pill-dock {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 11px 5px 7px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--cl-ink-3);
-  cursor: pointer;
-  transition:
-    background 0.14s,
-    box-shadow 0.14s,
-    color 0.14s;
-}
-.cl-pill-dock:hover {
-  background: color-mix(in oklch, var(--cl-violet) 15%, transparent);
-  color: var(--cl-violet-ink);
-}
-.cl-pill-dock[data-on] {
-  background: color-mix(in oklch, var(--cl-violet) 26%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--cl-violet) 34%, transparent);
-  color: var(--cl-violet-ink);
-}
-.cl-dock-orbs {
-  display: inline-flex;
-  align-items: center;
-}
-.cl-dock-orb {
-  width: 20px;
-  height: 20px;
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--orb-color, var(--cl-violet));
-}
-.cl-dock-orb + .cl-dock-orb {
-  margin-left: -4px;
-}
-.cl-dock-orb--more {
-  color: var(--cl-violet);
-}
-.cl-dock-count {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-  line-height: 1;
-}
-.cl-dock-count span {
-  text-transform: uppercase;
-  color: var(--cl-ink-4);
-  font-weight: 500;
-}
-.cl-dock-fail {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--cl-danger);
-  flex: 0 0 auto;
-}
 
-/* agents sheet — same glass as the export sheet, denser row list. Centred over
-   the pill (the wrap defaults its children to the left edge via align-items). */
 /* export sheet — a touch wider than the base sheet so each preset's inline
    description fits on one line. */
 .cl-sheet--export {
   width: 332px;
 }
+/* runs sheet — same glass as the export sheet, denser row list. Centred over
+   the pill (the wrap defaults its children to the left edge via align-items). */
 .cl-sheet--agents {
   width: 348px;
   padding: 8px;
@@ -5784,10 +5540,6 @@ body {
   text-transform: uppercase;
   color: var(--cl-ink-3);
   padding: 4px 6px 2px;
-}
-.cl-dock-sheet-fail {
-  color: var(--cl-danger);
-  font-style: normal;
 }
 .cl-dock-rows {
   display: flex;
@@ -6161,47 +5913,6 @@ button.cl-pill-model[data-on] {
   }
 }
 
-/* The session's diff — what it DID, in the identity group next to what it is
-   and what it cost. Added and removed carry the only two semantic colours in
-   the pill; the file count is the quiet third. */
-.cl-pill-diff {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 7px;
-  padding: 5px 9px;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  line-height: 1;
-  cursor: default;
-}
-.cl-pill-diff b {
-  font-weight: 600;
-}
-.cl-pill-diff .add {
-  color: var(--cl-ok);
-}
-.cl-pill-diff .del {
-  color: var(--cl-danger);
-}
-.cl-pill-diff .files {
-  color: var(--cl-ink-3);
-}
-.cl-pill-diff .files span {
-  font-weight: 500;
-  color: var(--cl-ink-4);
-}
-/* A session that touched nothing says so rather than leaving a gap. It does not
-   print `+0 −0 0 files` — three zeros are not a reading — and it does not take
-   the green/red of a real diff, because there is no diff to tint. */
-.cl-pill-diff.is-none {
-  color: var(--cl-ink-4);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  opacity: 0.75;
-}
-
 /* ──────────────────────────────────────────────────────────
    FIND IN TRANSCRIPT — the pill's search box.
 
@@ -6292,7 +6003,6 @@ button.cl-pill-model[data-on] {
   .cl-ctx-dot,
   .cl-pill-more,
   .cl-pill-model,
-  .cl-pill-dock,
   .cl-dock-row,
   .cl-dock-row-locate,
   .cl-sheet-close,
@@ -9142,9 +8852,6 @@ button.cl-pill-model[data-on] {
   .cl-tool-detail-scroll {
     padding: 20px 26px 46px;
   }
-  .cl-agent-detail-layout {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 720px) {
@@ -10109,16 +9816,6 @@ button.cl-pill-model[data-on] {
 }
 
 @media (max-width: 980px) {
-  .cl-chat-session {
-    grid-template-columns: 1fr;
-    padding-left: 32px;
-  }
-  .cl-chat-activity-strip {
-    grid-template-columns: 1fr;
-  }
-  .cl-chat-tool-run {
-    justify-content: flex-start;
-  }
   .cl-transcript-inner,
   .cl-tool-detail-scroll {
     padding-left: 32px;
@@ -10146,15 +9843,6 @@ button.cl-pill-model[data-on] {
 }
 
 @media (max-width: 720px) {
-  .cl-chat-session {
-    padding: 18px 18px 0;
-  }
-  .cl-chat-activity-strip {
-    margin-top: 16px;
-  }
-  .cl-chat-token-line {
-    flex-wrap: wrap;
-  }
   .cl-transcript-inner {
     padding: 0 16px 44px;
   }
@@ -10866,29 +10554,6 @@ button.cl-pill-model[data-on] {
   content: '→';
   font-family: var(--font-sans);
   font-size: 14px;
-}
-.cl-sec-head .cl-sort-toggle {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--cl-ink-4);
-  background: none;
-  border: none;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 3px 6px;
-  border-radius: 6px;
-  transition:
-    color 120ms,
-    background 120ms;
-}
-.cl-sec-head .cl-sort-toggle:hover {
-  color: var(--cl-accent-ink);
-  background: var(--cl-accent-soft);
 }
 /* One line over the memory list: the filters on the left (the type legend,
    which is also the key to the rows' dots, then the managed tags), the view
@@ -12324,12 +11989,6 @@ button.cl-task-group-head:disabled {
 }
 /* Teams — member chips on the list card (same anatomy as cl-wf-args, plus a
    data-color dot for the teammate's named color). */
-.cl-team-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
 .cl-team-chip {
   display: inline-flex;
   align-items: center;
@@ -13861,50 +13520,9 @@ button.cl-sw-member:focus-visible,
     max-width: 100%;
     white-space: normal;
   }
-  .cl-team-card-aside,
-  .cl-team-card-states,
   .cl-team-card-actions {
     align-items: flex-start;
     justify-content: flex-start;
-  }
-  .cl-team-card-aside {
-    min-width: 0;
-  }
-  .cl-team-card-date {
-    display: none;
-  }
-  .cl-team-status {
-    font-size: 9px;
-  }
-  .cl-team-members .cl-team-member-head {
-    flex-wrap: wrap;
-    row-gap: 6px;
-    padding: 12px 14px;
-  }
-  .cl-team-members .cl-wf-agent-label {
-    flex: 1 1 120px;
-  }
-  .cl-team-members .cl-wf-agent-stats {
-    order: 4;
-    flex-basis: calc(100% - 28px);
-    margin-left: 28px;
-    white-space: normal;
-  }
-  .cl-team-members .cl-wf-agent-attempt {
-    order: 5;
-    margin-left: 28px;
-  }
-  .cl-team-members.cl-wf-ledger .cl-wf-agent-open {
-    order: 6;
-    margin-left: 28px;
-    min-height: 40px;
-  }
-  .cl-team-members .cl-wf-agent-detail {
-    padding: 12px 16px 16px;
-  }
-  .cl-team-members .cl-wf-kv {
-    flex-direction: column;
-    gap: 4px;
   }
 }
 
@@ -14658,168 +14276,6 @@ button.cl-sw-member:focus-visible,
   color: var(--cl-ink-4);
 }
 
-/* MCP — refined catalog grid (GlobalMcpView) */
-.cl-mcp-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0;
-  border-top: 1px solid var(--cl-ink);
-  border-bottom: 1px solid var(--cl-line-soft);
-}
-.cl-mcp-card {
-  padding: 22px 28px 22px 0;
-  border-bottom: 1px solid var(--cl-line-soft);
-  cursor: pointer;
-  display: grid;
-  grid-template-columns: 44px 1fr;
-  gap: 18px;
-  align-items: start;
-  transition: background 100ms;
-  background: transparent;
-  border-left: none;
-  border-top: none;
-  width: 100%;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  min-width: 0;
-}
-.cl-mcp-card:nth-child(odd) {
-  padding-left: 0;
-  padding-right: 36px;
-  border-right: 1px solid var(--cl-line-soft);
-}
-.cl-mcp-card:nth-child(even) {
-  padding-left: 36px;
-  border-right: none;
-}
-.cl-mcp-card:hover {
-  background: var(--cl-glass-hover-bg);
-  -webkit-backdrop-filter: blur(10px) saturate(var(--cl-glass-sat));
-  backdrop-filter: blur(10px) saturate(var(--cl-glass-sat));
-  box-shadow: inset 0 1px 0 var(--cl-glass-hover-edge);
-}
-.cl-mcp-card .badge {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-mono);
-  font-size: 18px;
-  font-weight: 600;
-}
-.cl-mcp-card .body {
-  min-width: 0;
-}
-.cl-mcp-card .head {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-.cl-mcp-card .name {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  color: var(--cl-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cl-mcp-card .led {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.cl-mcp-card .src {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  padding: 2px 7px;
-  border-radius: 999px;
-  flex-shrink: 0;
-  margin-left: auto;
-}
-.cl-mcp-card .cat {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--cl-ink-4);
-  margin-top: 8px;
-}
-.cl-mcp-card .desc {
-  font-size: 13px;
-  color: var(--cl-ink-3);
-  margin-top: 10px;
-  line-height: 1.55;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.cl-mcp-card .foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-  min-width: 0;
-}
-.cl-mcp-card .foot .frac {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  color: var(--cl-ink-2);
-  font-weight: 500;
-  flex-shrink: 0;
-}
-.cl-mcp-card .foot .frac small {
-  color: var(--cl-ink-4);
-  font-weight: 400;
-}
-.cl-mcp-card .foot .bar {
-  flex: 1;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--cl-line);
-  overflow: hidden;
-  min-width: 40px;
-}
-.cl-mcp-card .foot .bar i {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-}
-.cl-mcp-card .foot .pct {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--cl-ink-4);
-  flex-shrink: 0;
-}
-.cl-mcp-card .foot .env {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--cl-ink-3);
-  flex-shrink: 0;
-}
-.cl-mcp-card .foot .env b {
-  color: var(--cl-ink-2);
-  font-weight: 500;
-}
-.cl-mcp-card .foot .cmd {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--cl-ink-4);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-
 /* Generic horizontal progress bar — used both inside cards and on detail */
 .cl-mcp-bar {
   width: 96px;
@@ -14871,72 +14327,6 @@ button.cl-sw-member:focus-visible,
   border: 1px solid var(--cl-line-soft);
   border-radius: 999px;
   padding: 3px 10px;
-}
-
-/* MCP — refined project grid (detail view) */
-.cl-mcp-projs {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0;
-  border-top: 1px solid var(--cl-ink);
-  border-bottom: 1px solid var(--cl-line-soft);
-}
-.cl-mcp-proj {
-  padding: 18px 28px 18px 0;
-  border-bottom: 1px solid var(--cl-line-soft);
-  display: grid;
-  grid-template-columns: 30px 1fr;
-  gap: 14px;
-  align-items: center;
-  min-width: 0;
-}
-.cl-mcp-proj:nth-child(odd) {
-  padding-left: 0;
-  padding-right: 36px;
-  border-right: 1px solid var(--cl-line-soft);
-}
-.cl-mcp-proj:nth-child(even) {
-  padding-left: 36px;
-}
-.cl-mcp-proj .glyph {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  border: 1.5px solid currentColor;
-  position: relative;
-}
-.cl-mcp-proj .glyph .led {
-  position: absolute;
-  right: -2px;
-  bottom: -2px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  border: 2px solid var(--cl-paper);
-}
-.cl-mcp-proj .name {
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--cl-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cl-mcp-proj .path {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--cl-ink-4);
-  margin-top: 3px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Rules */
@@ -15856,11 +15246,6 @@ button.cl-sw-member:focus-visible,
 :root[data-theme='dark'] .cl-chat-feed {
   background: var(--cl-paper);
 }
-:root[data-theme='dark'] .cl-tk {
-  background: oklch(1 0 0 / 0.06);
-  border-color: oklch(1 0 0 / 0.1);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.06);
-}
 
 :root[data-theme='dark'] .cl-turn-orb {
   box-shadow:
@@ -16686,30 +16071,6 @@ button.cl-sw-member:focus-visible,
   align-items: center;
   gap: 10px;
 }
-.cl-entity-edit-v2-dirty {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--cl-accent-ink);
-}
-.cl-entity-edit-v2-dirty .d {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--cl-accent);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--cl-accent) 22%, transparent);
-}
-.cl-entity-edit-v2-dirty.clean {
-  color: var(--cl-ink-4);
-}
-.cl-entity-edit-v2-dirty.clean .d {
-  background: var(--cl-ink-4);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--cl-ink-4) 18%, transparent);
-}
 
 /* head */
 .cl-entity-edit-v2-head {
@@ -16896,79 +16257,6 @@ button.cl-sw-member:focus-visible,
 .cl-entity-edit-v2-desc input.ed:focus,
 .cl-entity-edit-v2-desc textarea.ed:focus {
   border-color: color-mix(in oklch, var(--cl-accent) 45%, var(--cl-line));
-}
-
-/* form card grid2 */
-.cl-entity-edit-v2-grid2 {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-}
-.cl-entity-edit-v2-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-.cl-entity-edit-v2-field .l {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--cl-ink-3);
-}
-.cl-entity-edit-v2-field .c {
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: var(--cl-glass-bg-strong);
-  border: 1px solid var(--cl-glass-border);
-  box-shadow:
-    inset 0 1px 0 var(--cl-glass-highlight),
-    inset 0 -1px 0 color-mix(in oklch, var(--cl-ink) 5%, transparent);
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  color: var(--cl-ink);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.cl-entity-edit-v2-field .c.editing {
-  background: color-mix(in oklch, var(--cl-paper) 90%, transparent);
-  border-color: color-mix(in oklch, var(--cl-accent) 50%, transparent);
-  box-shadow:
-    inset 0 1px 0 var(--cl-glass-highlight),
-    0 0 0 3px color-mix(in oklch, var(--cl-accent) 14%, transparent);
-}
-.cl-entity-edit-v2-field .c.muted {
-  background: color-mix(in oklch, var(--cl-paper-2) 60%, transparent);
-  color: var(--cl-ink-3);
-  font-style: italic;
-}
-.cl-entity-edit-v2-field .c input {
-  border: none;
-  background: transparent;
-  outline: none;
-  font-family: inherit;
-  font-size: inherit;
-  color: inherit;
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-}
-.cl-entity-edit-v2-field .c .led {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.cl-entity-edit-v2-field .c .led.violet {
-  background: var(--cl-violet);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--cl-violet) 22%, transparent);
-}
-.cl-entity-edit-v2-field .c .led.agent {
-  background: var(--agent-tint);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--agent-tint) 22%, transparent);
 }
 
 /* options as inline rows */
@@ -17594,10 +16882,6 @@ select.cl-opt-input {
 
 .cl-tl-canvas {
   display: block;
-}
-
-.cl-tl-lane:hover .cl-tl-lane-bg {
-  opacity: 0.85;
 }
 
 /* ── Tooltip ────────────────────────────────────────── */

@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from 'fs/promises';
 import { basename, join } from 'path';
 import { assertWithin } from '../utils';
+import { childDirNames, safeMtimeMs } from './safe-fs';
 
 // Claude Code's Workflow tool (multi-agent orchestration, e.g. what /code-review
 // launches at high effort) persists rich per-run state on disk that the Agent SDK
@@ -292,16 +293,6 @@ function summaryOf(detail: WorkflowRunDetail): WorkflowRunSummary {
 // Disk helpers
 // ──────────────────────────────────────────────────────────────────────────
 
-/** Direct child directories of `dir` (the session dirs of a project). */
-async function sessionDirs(dir: string): Promise<string[]> {
-  try {
-    const entries = await readdir(dir, { withFileTypes: true });
-    return entries.filter(e => e.isDirectory()).map(e => e.name);
-  } catch {
-    return [];
-  }
-}
-
 /** agentIds recovered from a transcript dir's `agent-*.jsonl` files. */
 async function readOrphanAgentIds(transcriptDir: string): Promise<string[]> {
   try {
@@ -327,14 +318,6 @@ async function recoverNameFromScript(scriptsDir: string, runId: string): Promise
   return '';
 }
 
-async function safeMtimeMs(path: string): Promise<number> {
-  try {
-    return (await stat(path)).mtimeMs;
-  } catch {
-    return 0;
-  }
-}
-
 /** Async existsSync — the sync one blocks the main process event loop. */
 async function exists(path: string): Promise<boolean> {
   try {
@@ -355,7 +338,7 @@ async function exists(path: string): Promise<boolean> {
  *  Never throws — returns [] on any top-level failure, skips malformed files. */
 export async function getProjectWorkflows(projectPath: string): Promise<WorkflowGroup[]> {
   try {
-    const dirs = await sessionDirs(projectPath);
+    const dirs = await childDirNames(projectPath);
 
     const summaries: WorkflowRunSummary[] = [];
     const knownRunIds = new Set<string>();
@@ -457,7 +440,7 @@ export async function getWorkflowRun(
   runId: string
 ): Promise<WorkflowRunDetail | null> {
   if (!isSafeRunId(runId)) return null;
-  const dirs = await sessionDirs(projectPath);
+  const dirs = await childDirNames(projectPath);
 
   // Locate the state file by runId (may live under a different session than
   // the caller's grouping sessionId).

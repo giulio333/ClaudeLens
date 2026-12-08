@@ -48,9 +48,10 @@
 // mismatch silent — an off-by-a-few jump to the wrong turn. With a uuid the
 // renderer either finds the message or knows it cannot, and says so.
 
-import { readFile, stat } from 'fs/promises';
+import { readFile } from 'fs/promises';
 import { basename, join } from 'path';
 import { glob } from 'glob';
+import { safeMtimeMs } from './safe-fs';
 import { listProjectSessionFiles } from './session-files';
 import { parseChatSessionText } from './session-reader';
 import { mergeTranscriptExtras, parseTranscriptExtras } from './transcript-extras';
@@ -360,7 +361,7 @@ export async function searchSessions(
       continue;
     }
     for (const file of files) {
-      const mtime = await safeMtime(file);
+      const mtime = await safeMtimeMs(file);
       candidates.push({ hash, file, mtime });
     }
   }
@@ -428,14 +429,4 @@ export async function searchSessions(
     prefiltered: prefilter !== null,
     elapsedMs: Date.now() - startedAt,
   };
-}
-
-async function safeMtime(file: string): Promise<number> {
-  try {
-    return (await stat(file)).mtimeMs;
-  } catch {
-    // Same rule as `resolveRealPath`: a file that vanished between the listing
-    // and the stat is worth mtime 0, not the loss of the whole enumeration.
-    return 0;
-  }
 }

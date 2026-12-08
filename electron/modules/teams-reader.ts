@@ -1,6 +1,7 @@
-import { readdir, readFile, stat } from 'fs/promises';
+import { readdir, readFile } from 'fs/promises';
 import { join } from 'path';
 import { assertWithin, CLAUDE_DIR } from '../utils';
+import { childDirNames, safeMtimeMs } from './safe-fs';
 
 // Claude Code 2.x agent teams (in-process teammates coordinated by a team-lead)
 // leave two kinds of artifacts, both undocumented internals we read raw with
@@ -157,24 +158,6 @@ const AGENT_PREFIX = 'agent-';
 // Disk scanning
 // ──────────────────────────────────────────────────────────────────────────
 
-/** Direct child directories of `dir` (the session dirs of a project). */
-async function sessionDirs(dir: string): Promise<string[]> {
-  try {
-    const entries = await readdir(dir, { withFileTypes: true });
-    return entries.filter(e => e.isDirectory()).map(e => e.name);
-  } catch {
-    return [];
-  }
-}
-
-async function safeMtimeMs(path: string): Promise<number> {
-  try {
-    return (await stat(path)).mtimeMs;
-  } catch {
-    return 0;
-  }
-}
-
 interface ScannedMember {
   name: string;
   color: string;
@@ -196,7 +179,7 @@ type ScanResult = Map<string, Map<string, ScannedMember>>;
  *  safe, and the twin .jsonl transcript actually exists. */
 async function scanTranscripts(projectPath: string): Promise<ScanResult> {
   const teams: ScanResult = new Map();
-  for (const dirName of await sessionDirs(projectPath)) {
+  for (const dirName of await childDirNames(projectPath)) {
     const subagentsDir = join(projectPath, dirName, 'subagents');
     let files: string[];
     try {
