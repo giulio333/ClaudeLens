@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'fs';
 import { basename, join } from 'path';
-import { glob } from 'glob';
+import { listProjectSessionFiles } from './session-files';
 import { readAppend, type LiveEvent } from './transcript-tail';
 
 export type { LiveEvent };
@@ -122,11 +122,9 @@ export async function resolveTailTarget(
     return { state: 'pending', filePath: null, watchDir: projectPath, sessionId };
   }
 
-  const sessionsDir = join(projectPath, 'sessions');
-  const searchDir = existsSync(sessionsDir) ? sessionsDir : projectPath;
-  // Dir via `cwd`, pattern relativo: un pattern costruito con path.join
-  // conterrebbe `\` su Windows, che glob interpreta come escape (#59).
-  const files = await glob('*.jsonl', { cwd: searchDir, absolute: true });
+  // The one layout rule (`sessions/` only when it holds transcripts): an empty
+  // `sessions/` here used to hide the transcripts in the project root.
+  const files = await listProjectSessionFiles(projectPath);
   const newest = files
     .filter(f => existsSync(f))
     .map(f => ({ f, mtime: statSync(f).mtimeMs }))

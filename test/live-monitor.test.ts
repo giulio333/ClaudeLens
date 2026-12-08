@@ -107,6 +107,17 @@ describe('resolveTailTarget', () => {
     expect(target).toMatchObject({ state: 'tailing', filePath: newer, sessionId: null });
   });
 
+  it('without a session id, an empty sessions/ does not hide the root transcripts', async () => {
+    // The layout rule is the one `listProjectSessionFiles` applies everywhere:
+    // `sessions/` wins only when it holds transcripts.
+    mkdirSync(join(project, 'sessions'));
+    const rootFile = join(project, `${SESSION}.jsonl`);
+    writeFileSync(rootFile, '');
+
+    const target = await resolveTailTarget(project, null);
+    expect(target).toMatchObject({ state: 'tailing', filePath: rootFile, sessionId: null });
+  });
+
   it('without a session id and with no transcripts, there is nothing to tail', async () => {
     expect((await resolveTailTarget(project, null)).state).toBe('none');
   });
