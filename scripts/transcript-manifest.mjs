@@ -152,6 +152,14 @@ export const ROW_TYPES = {
   started: ignored(
     "a Workflow resume journal row: one agent() call started (cache key, agentId, label, phase). workflows-reader reads the same agentId, label, phase and state from the run's state JSON (`workflowProgress`)"
   ),
+  // ── 2.1.336 → 2.1.339 ───────────────────────────────────────────────────
+  'api-request-route': ignored(
+    'which provider and credential an API request went through (`anthropic`/`login` on all 50 rows, in one file), written beside the api-request wire log; nothing a transcript view draws'
+  ),
+  'denial-counts': ignored(
+    "the CLI's running count of denied tool calls (`consecutive`, `total`; 4 rows in 2 files) — the counter behind its denial backoff. The denied calls are in the transcript as their own tool results"
+  ),
+
   result: ignored(
     "a Workflow resume journal row: an agent() call's cached result, keyed like `started`. The run-state JSON carries a preview of it, and the full text is the last turn of that agent's own transcript, which the drill-down shows"
   ),
@@ -277,6 +285,10 @@ export const ATTACHMENT_TYPES = {
   ),
   invoked_skills: ignored(
     'the skills invoked before a compaction, with their content, re-injected after it; the original Skill calls and their expansions are above the marker, where transcript-extras reads them (#246)'
+  ),
+  // ── 2.1.336 → 2.1.339 ───────────────────────────────────────────────────
+  hook_non_blocking_error: candidate(
+    'a hook that failed without stopping the turn: hookEvent, hookName, command, exitCode, stderr (8 rows, UserPromptSubmit and Stop). As hook_success, nothing in the app says a hook ran, so a broken one is invisible too'
   ),
   skill_mention: ignored(
     'the reminder that the user typed a skill name (`/<skill>`) and the model may call the Skill tool for it — prompt scaffolding. The user row shows the name, and the Skill call that follows is drawn'
@@ -1169,6 +1181,45 @@ export const FIELDS = {
   'cost-state.modelUsage.{*}.{*}': candidate(
     'as cost-state: the per-model running totals now split cache writes by TTL (cacheCreationEphemeral5mInputTokens and its 1h twin). Collapsed because OPAQUE_KEY takes a 16-character key mixing digits and capitals for an id — precision lost, nothing leaked'
   ),
+  // ── 2.1.336 → 2.1.339 ───────────────────────────────────────────────────
+  'user.toolUseResult.totalTokens': candidate(
+    "an Agent call's own summary: tokens, duration, tool count, per-kind tool stats (reads, edits, lines added/removed) and the usage breakdown. The Agent card could show what a sub-agent cost and did without opening its transcript"
+  ),
+  'user.toolUseResult.totalDurationMs': candidate('as user.toolUseResult.totalTokens'),
+  'user.toolUseResult.totalToolUseCount': candidate('as user.toolUseResult.totalTokens'),
+  'user.toolUseResult.toolStats': candidate('as user.toolUseResult.totalTokens'),
+  'user.toolUseResult.usage': candidate('as user.toolUseResult.totalTokens'),
+  'user.toolUseResult.agentType': ignored(
+    "the sub-agent type of an Agent call, which the call's own input already names (`subagent_type`)"
+  ),
+  'user.toolUseResult.harnessNoteCount': ignored(
+    'harness bookkeeping on an Agent result (note and tail counts, a section hash, the tools-used list, a saved-files note, advisor notes): how the result was assembled, not what it says'
+  ),
+  'user.toolUseResult.findings': ignored(
+    'the ReportFindings result echoes its call (findings, level, count); the input the tool detail already shows holds the same findings'
+  ),
+  'user.toolUseResult.hiddenRunFailure': unknown(
+    '"tests" on 5 Bash results and nothing else seen; reads like the harness flagging a failed test run behind a zero exit code. A row where it is set beside the command output, and one where it differs from "tests", would settle whether the tool card should show it'
+  ),
+  'user.toolResultRemedy': candidate(
+    'after a refused tool call, the fix the CLI offers ({kind: "allow_rule", tool}; 3 rows). Beside user.permissionDecision it would say why a call did not run and how to let it'
+  ),
+  'user.toolLimits': ignored(
+    'the tool list a restricted agent ran with, repeated on its user, assistant and attachment rows (["WebFetch"] on all 45 rows: the web-fetch sub-agent); the agent\'s definition says the same'
+  ),
+  'user.resultEndsInWaitingNote': ignored(
+    'a harness flag that a tool result ends with a note to wait for a background task (true on 2 rows); the note itself is in the result text'
+  ),
+  'user.brief': unknown(
+    '"asked" on 2 user rows and nothing else; what it marks is not clear. A row with another value, or one next to a known brief-mode turn, would settle it'
+  ),
+  'user.toolUseResult.handback': ignored(
+    "an Agent result's mark that the sub-agent handed its report back (`send`), with the report and its tool-use id; the hand-back itself arrives as an origin row, which transcript-extras reads"
+  ),
+  'attachment.attachment.origin.handbackToolUseId': ignored(
+    'ties a hand-back to the Agent call it answers; transcript-extras already pairs them by the task id (senderTaskId)'
+  ),
+
   'file-history-snapshot.snapshot.hasUntrackedChanges': unknown(
     'true on 7 snapshots and never false. Whether "untracked" means changes the snapshot holds no backup for (a Bash edit, say) or changes outside git is not clear; a snapshot taken right after a known Bash edit would settle it'
   ),
