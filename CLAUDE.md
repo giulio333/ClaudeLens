@@ -108,7 +108,12 @@ Before creating a GitHub Release, in order:
 
 An Electron app that reads Claude Code's local data from `~/.claude/`.
 
-**Main process** (`electron/main.ts`) registers the IPC handlers by namespace: `memory`, `cost`,
+**Main process**: `electron/main.ts` is only startup and lifecycle; the window, badge, tray and
+notifications are `app-window.ts`, the `~/.claude` watchers `watcher.ts`. The IPC handlers live in
+`electron/ipc/<area>.ts`, each with a `register*Ipc()` that main calls before `app.whenReady()`,
+and register through `handleIpc` (`ipc/kit.ts`) unless they need the event or answer an error
+without throwing. Nothing at the top level of those files may call `claudelensDir()`: they load
+before `useDevClaudelensDir()` runs. The namespaces are `memory`, `cost`,
 `claudeMd`, `sessions`, `rules`, `tasks`, `plans`, `workflows`, `teams`, `agents`, `skills`,
 `plugins`, `mcp`, `projects`, `live`, `ai`, `export`, `markdownFile`, `settings`, `config`,
 `prefs`, `telemetry`, `updates`, `search`, `exchange`, `files`, `images`, `vault`, `clipboard`,

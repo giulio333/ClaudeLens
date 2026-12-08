@@ -7,9 +7,9 @@ agent: Explore
 
 Esegui un'analisi architetturale completa del progetto ClaudeLens a partire dalla root del repo.
 
-## 1. Main Process — IPC Handlers (`electron/main.ts`)
+## 1. Main Process — IPC Handlers (`electron/ipc/*.ts`)
 
-- Elenca tutti gli handler `ipcMain.handle` raggruppati per namespace (`memory:*`, `cost:*`, `sessions:*`, ecc.)
+- Elenca tutti gli handler (`handleIpc` / `ipcMain.handle`) raggruppati per namespace (`memory:*`, `cost:*`, `sessions:*`, ecc.)
 - Segnala handler senza corrispondente hook nel renderer (`useIPC.ts`)
 
 ## 2. Backend Modules (`electron/modules/`)
@@ -31,7 +31,7 @@ Esegui un'analisi architetturale completa del progetto ClaudeLens a partire dall
 
 ## 5. Allineamento IPC
 
-- Confronta gli handler in `main.ts` con le chiamate in `useIPC.ts`
+- Confronta gli handler in `electron/ipc/` con le chiamate in `useIPC.ts`
 - Segnala handler esposti ma non usati dal renderer, o viceversa
 
 ## 6. Preload Bridge (`electron/preload.ts`)
