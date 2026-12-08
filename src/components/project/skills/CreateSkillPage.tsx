@@ -27,6 +27,7 @@ export function CreateSkillPage({
     agent: string;
     allowedTools: string[];
     fork: boolean;
+    keepInConversation: boolean;
   }>({
     name: '',
     content: '',
@@ -36,6 +37,7 @@ export function CreateSkillPage({
     agent: '',
     allowedTools: [],
     fork: false,
+    keepInConversation: false,
   });
   const [contentTab, setContentTab] = useState<'edit' | 'preview'>('edit');
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +64,7 @@ export function CreateSkillPage({
       ...(form.argumentHint ? { argumentHint: form.argumentHint } : {}),
       ...(form.model ? { model: form.model } : {}),
       ...(form.fork ? { context: 'fork' } : {}),
+      ...(form.keepInConversation ? { background: false } : {}),
       ...(form.fork && form.agent ? { agent: form.agent } : {}),
       ...(form.allowedTools.length ? { allowedTools: form.allowedTools } : {}),
     };
@@ -286,6 +289,18 @@ export function CreateSkillPage({
                       {form.fork ? 'Run in forked subagent' : 'Run inline'}
                     </span>
                   </button>
+                </div>
+                <div>
+                  <label className="inline-flex items-center gap-2 font-mono text-[12px] text-[var(--cl-ink-2)]">
+                    <input
+                      type="checkbox"
+                      className="accent-[var(--cl-accent)]"
+                      checked={form.keepInConversation}
+                      onChange={e => set('keepInConversation', e.target.checked)}
+                    />
+                    Keep in conversation
+                  </label>
+                  <FieldHint text="Prevents a running skill from moving to the background in Desktop, Cloud, and Remote Control." />
                 </div>
                 {form.fork && (
                   <div>

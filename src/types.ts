@@ -586,6 +586,7 @@ export interface Skill {
   argumentHint?: string;
   disableModelInvocation?: boolean;
   userInvocable?: boolean;
+  background?: boolean;
   allowedTools?: string[];
   model?: string;
   context?: string;
@@ -642,6 +643,7 @@ export interface SkillInput {
   argumentHint?: string;
   disableModelInvocation?: boolean;
   userInvocable?: boolean;
+  background?: boolean;
   allowedTools?: string[];
   model?: string;
   context?: string;

@@ -37,6 +37,7 @@ export const AGENT_FIELDS: EntityField[] = [
 ];
 
 export const SKILL_FIELDS: EntityField[] = [
+  { key: 'background', yamlKey: 'background', kind: 'boolean' },
   { key: 'description', yamlKey: 'description', kind: 'string' },
   { key: 'argumentHint', yamlKey: 'argument-hint', kind: 'string' },
   { key: 'disableModelInvocation', yamlKey: 'disable-model-invocation', kind: 'boolean' },
