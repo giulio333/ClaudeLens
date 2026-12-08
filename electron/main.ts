@@ -52,8 +52,8 @@ import {
   dismissPrompt,
 } from './modules/playbook-store';
 import { readSessionNotes, writeSessionNotes } from './modules/notes-store';
-import { resolveVaultFile, resolveVaultLinks, type VaultLinkAnswer } from './modules/vault-index';
-import { readLocalImage, type LocalImageAnswer } from './modules/local-image';
+import { resolveVaultFile, resolveVaultLinks } from './modules/vault-index';
+import { readLocalImage } from './modules/local-image';
 import { createProjectRootGuard, listProjectDir, readProjectFile } from './modules/project-files';
 import { getSessionArtifacts, deleteSessionArtifacts } from './modules/session-deleter';
 import { getProjectTasks } from './modules/tasks-reader';
@@ -318,6 +318,22 @@ function ok<T>(data: T): IpcResult<T> {
 
 function err<T>(e: unknown): IpcResult<T> {
   return { data: null, error: e instanceof Error ? e.message : String(e) };
+}
+
+// Registers a handler that answers the `{ data, error }` envelope: what `fn`
+// returns is the data, what it throws is the error. A handler that needs the
+// event, or answers an error without throwing, calls `ipcMain.handle` itself.
+function handleIpc<A extends unknown[], T>(
+  channel: string,
+  fn: (...args: A) => T | Promise<T>
+): void {
+  ipcMain.handle(channel, async (_event, ...args: unknown[]) => {
+    try {
+      return ok(await fn(...(args as A)));
+    } catch (e) {
+      return err(e);
+    }
+  });
 }
 
 // Build the env for spawning the `claude` CLI. A GUI-launched app may not inherit
@@ -698,130 +714,87 @@ ipcMain.handle(
   }
 );
 
-ipcMain.handle('memory:getProject', async (_event, hash: string) => {
-  try {
-    const projectPath = projectDir(hash);
-    const realPath = resolveRealPath(PROJECTS_DIR, hash);
-    const md = await readMemory(projectPath, realPath);
-    return ok(serializeMemoryData(md));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('memory:getProject', async (hash: string) => {
+  const projectPath = projectDir(hash);
+  const realPath = resolveRealPath(PROJECTS_DIR, hash);
+  const md = await readMemory(projectPath, realPath);
+  return serializeMemoryData(md);
 });
 
-ipcMain.handle('cost:getSummary', async () => {
-  try {
-    const data = await calculateCostSummary(PROJECTS_DIR);
-    return ok(data);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('cost:getSummary', async () => {
+  const data = await calculateCostSummary(PROJECTS_DIR);
+  return data;
 });
 
-ipcMain.handle('cost:getPricingMeta', async () => {
-  try {
-    return ok(getPricingMeta());
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('cost:getPricingMeta', async () => {
+  return getPricingMeta();
 });
 
-ipcMain.handle('cost:getByProject', async (_event, hash: string) => {
-  try {
-    const projectPath = projectDir(hash);
-    const { usage, sessionCount, cost } = await getProjectUsage(projectPath);
-    const result = {
-      project: hash,
-      inputTokens: usage.inputTokens,
-      outputTokens: usage.outputTokens,
-      totalTokens: usage.totalTokens,
-      cost,
-      sessionsCount: sessionCount,
-    };
-    return ok(result);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('cost:getByProject', async (hash: string) => {
+  const projectPath = projectDir(hash);
+  const { usage, sessionCount, cost } = await getProjectUsage(projectPath);
+  const result = {
+    project: hash,
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    totalTokens: usage.totalTokens,
+    cost,
+    sessionsCount: sessionCount,
+  };
+  return result;
 });
 
-ipcMain.handle('claudeMd:getGlobal', async () => {
-  try {
-    return ok(await readGlobalClaudeMd(CLAUDE_DIR));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('claudeMd:getGlobal', async () => {
+  return await readGlobalClaudeMd(CLAUDE_DIR);
 });
 
-ipcMain.handle('claudeMd:getHierarchy', async (_event, realPath: string) => {
-  try {
-    return ok(await getClaudeMdHierarchy(realPath));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('claudeMd:getHierarchy', async (realPath: string) => {
+  return await getClaudeMdHierarchy(realPath);
 });
 
-ipcMain.handle('claudeMd:writeGlobal', async (_event, content: string) => {
-  try {
-    writeClaudeMdFile(join(CLAUDE_DIR, 'CLAUDE.md'), content);
-    return ok(null);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('claudeMd:writeGlobal', async (content: string) => {
+  writeClaudeMdFile(join(CLAUDE_DIR, 'CLAUDE.md'), content);
+  return null;
 });
 
-ipcMain.handle('claudeMd:writeFile', async (_event, filePath: string, content: string) => {
-  try {
-    const safePath = assertSafeWritePath(filePath, { allowedBasenames: CLAUDE_MD_BASENAMES });
-    writeClaudeMdFile(safePath, content);
-    return ok(null);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('claudeMd:writeFile', async (filePath: string, content: string) => {
+  const safePath = assertSafeWritePath(filePath, { allowedBasenames: CLAUDE_MD_BASENAMES });
+  writeClaudeMdFile(safePath, content);
+  return null;
 });
 
-ipcMain.handle('markdownFile:write', async (_event, filePath: string, content: string) => {
-  try {
-    const fs = require('fs') as typeof import('fs');
-    const safePath = assertSafeWritePath(filePath, {
-      requireUnderHome: true,
-      markdownEntityScope: true,
-    });
-    const dir = require('path').dirname(safePath) as string;
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(safePath, content, 'utf-8');
-    return ok(null);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('markdownFile:write', async (filePath: string, content: string) => {
+  const fs = require('fs') as typeof import('fs');
+  const safePath = assertSafeWritePath(filePath, {
+    requireUnderHome: true,
+    markdownEntityScope: true,
+  });
+  const dir = require('path').dirname(safePath) as string;
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(safePath, content, 'utf-8');
+  return null;
 });
 
-ipcMain.handle(
-  'markdownFile:delete',
-  async (_event, filePath: string, opts?: { pruneEmptyDir?: boolean }) => {
-    try {
-      const fs = require('fs') as typeof import('fs');
-      const path = require('path') as typeof import('path');
-      const safePath = assertSafeWritePath(filePath, {
-        requireUnderHome: true,
-        markdownEntityScope: true,
-      });
-      if (fs.existsSync(safePath)) fs.rmSync(safePath);
-      // Per le skill (skills/<name>/SKILL.md) rimuovi la cartella contenitore se resta vuota.
-      // Guard: prune solo una sottocartella di skills/ (basename del parent === 'skills'),
-      // mai una root come la home o CLAUDE_DIR se per qualche motivo il .md vi stesse dentro.
-      if (opts?.pruneEmptyDir) {
-        const dir = path.dirname(safePath);
-        const parent = path.dirname(dir);
-        const prunable = path.basename(parent) === 'skills' || path.basename(parent) === 'agents';
-        if (prunable && fs.existsSync(dir) && fs.readdirSync(dir).length === 0)
-          fs.rmSync(dir, { recursive: false });
-      }
-      return ok(null);
-    } catch (e) {
-      return err(e);
-    }
+handleIpc('markdownFile:delete', async (filePath: string, opts?: { pruneEmptyDir?: boolean }) => {
+  const fs = require('fs') as typeof import('fs');
+  const path = require('path') as typeof import('path');
+  const safePath = assertSafeWritePath(filePath, {
+    requireUnderHome: true,
+    markdownEntityScope: true,
+  });
+  if (fs.existsSync(safePath)) fs.rmSync(safePath);
+  // Per le skill (skills/<name>/SKILL.md) rimuovi la cartella contenitore se resta vuota.
+  // Guard: prune solo una sottocartella di skills/ (basename del parent === 'skills'),
+  // mai una root come la home o CLAUDE_DIR se per qualche motivo il .md vi stesse dentro.
+  if (opts?.pruneEmptyDir) {
+    const dir = path.dirname(safePath);
+    const parent = path.dirname(dir);
+    const prunable = path.basename(parent) === 'skills' || path.basename(parent) === 'agents';
+    if (prunable && fs.existsSync(dir) && fs.readdirSync(dir).length === 0)
+      fs.rmSync(dir, { recursive: false });
   }
-);
+  return null;
+});
 
 // Resolve `<dirname(skillPath)>/<relPath>` and confine it to the skill directory.
 // `skillPath` is the skill's SKILL.md absolute path (from the Skill object).
@@ -838,74 +811,47 @@ function resolveSkillFile(skillPath: string, relPath: string): string {
   });
 }
 
-ipcMain.handle('skills:readFile', async (_event, skillPath: string, relPath: string) => {
-  try {
-    const safePath = resolveSkillFile(skillPath, relPath);
-    return ok(await readTextFile(safePath));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('skills:readFile', async (skillPath: string, relPath: string) => {
+  const safePath = resolveSkillFile(skillPath, relPath);
+  return await readTextFile(safePath);
 });
 
-ipcMain.handle(
-  'skills:writeFile',
-  async (_event, skillPath: string, relPath: string, content: string) => {
-    try {
-      const fs = require('fs') as typeof import('fs');
-      const safePath = resolveSkillFile(skillPath, relPath);
-      fs.writeFileSync(safePath, content, 'utf-8');
-      return ok(null);
-    } catch (e) {
-      return err(e);
-    }
-  }
-);
-
-ipcMain.handle('skills:openFile', async (_event, skillPath: string, relPath: string) => {
-  try {
-    const safePath = resolveSkillFile(skillPath, relPath);
-    const error = await shell.openPath(safePath);
-    if (error) throw new Error(error);
-    return ok(null);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('skills:writeFile', async (skillPath: string, relPath: string, content: string) => {
+  const fs = require('fs') as typeof import('fs');
+  const safePath = resolveSkillFile(skillPath, relPath);
+  fs.writeFileSync(safePath, content, 'utf-8');
+  return null;
 });
 
-ipcMain.handle('claudeMd:deleteGlobal', async () => {
-  try {
-    const fs = require('fs') as typeof import('fs');
-    const target = join(CLAUDE_DIR, 'CLAUDE.md');
-    if (fs.existsSync(target)) fs.rmSync(target);
-    return ok(null);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('skills:openFile', async (skillPath: string, relPath: string) => {
+  const safePath = resolveSkillFile(skillPath, relPath);
+  const error = await shell.openPath(safePath);
+  if (error) throw new Error(error);
+  return null;
 });
 
-ipcMain.handle('claudeMd:deleteFile', async (_event, filePath: string) => {
-  try {
-    const fs = require('fs') as typeof import('fs');
-    const safePath = assertSafeWritePath(filePath, { allowedBasenames: CLAUDE_MD_BASENAMES });
-    if (fs.existsSync(safePath)) fs.rmSync(safePath);
-    return ok(null);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('claudeMd:deleteGlobal', async () => {
+  const fs = require('fs') as typeof import('fs');
+  const target = join(CLAUDE_DIR, 'CLAUDE.md');
+  if (fs.existsSync(target)) fs.rmSync(target);
+  return null;
 });
 
-ipcMain.handle('export:markdown', async (_event, defaultFilename: string, content: string) => {
-  try {
-    if (typeof content !== 'string') throw new Error('Missing markdown content');
-    const chosen = await chooseExportPath(defaultFilename, '.md', [
-      { name: 'Markdown', extensions: ['md'] },
-    ]);
-    if (chosen.canceled || !chosen.filePath) return ok(chosen);
-    writeFileSync(chosen.filePath, content, 'utf-8');
-    return ok(chosen);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('claudeMd:deleteFile', async (filePath: string) => {
+  const fs = require('fs') as typeof import('fs');
+  const safePath = assertSafeWritePath(filePath, { allowedBasenames: CLAUDE_MD_BASENAMES });
+  if (fs.existsSync(safePath)) fs.rmSync(safePath);
+  return null;
+});
+
+handleIpc('export:markdown', async (defaultFilename: string, content: string) => {
+  if (typeof content !== 'string') throw new Error('Missing markdown content');
+  const chosen = await chooseExportPath(defaultFilename, '.md', [
+    { name: 'Markdown', extensions: ['md'] },
+  ]);
+  if (chosen.canceled || !chosen.filePath) return chosen;
+  writeFileSync(chosen.filePath, content, 'utf-8');
+  return chosen;
 });
 
 ipcMain.handle('export:pdf', async (_event, defaultFilename: string, html: string) => {
@@ -966,62 +912,38 @@ ipcMain.handle('settings:getCleanupPeriodDays', async () => {
 
 // ClaudeLens UI preferences (pinned projects/sessions, session tags) persisted
 // to ~/.claudelens/preferences.json — see modules/prefs-store.ts.
-ipcMain.handle('prefs:getAll', async () => {
-  try {
-    return ok(readPrefs());
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('prefs:getAll', async () => {
+  return readPrefs();
 });
 
-ipcMain.handle('prefs:set', async (_event, key: string, value: unknown) => {
-  try {
-    setPref(key, value);
-    return ok(true);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('prefs:set', async (key: string, value: unknown) => {
+  setPref(key, value);
+  return true;
 });
 
 // Clear the notification dock badge (renderer calls this when the user dismisses
 // a toast / acts on a notification while the window is already up).
-ipcMain.handle('notifications:clearBadge', async () => {
-  try {
-    clearBadge();
-    return ok(true);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('notifications:clearBadge', async () => {
+  clearBadge();
+  return true;
 });
 
 // The open sessions as the tabs show them, for the menu bar and the Dock; null
 // (the preference off, no session open) clears both. Checked before use: a
 // shape the renderer never sends is an error, and the surfaces keep what they had.
-ipcMain.handle('notifications:setStatus', async (_event, input: unknown) => {
-  try {
-    applyStatus(parseStatusSummary(input));
-    return ok(true);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('notifications:setStatus', async (input: unknown) => {
+  applyStatus(parseStatusSummary(input));
+  return true;
 });
 
 // Anonymous usage telemetry (Aptabase) opt-out toggle — see modules/telemetry.ts.
-ipcMain.handle('telemetry:isEnabled', async () => {
-  try {
-    return ok(isTelemetryEnabled());
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('telemetry:isEnabled', async () => {
+  return isTelemetryEnabled();
 });
 
-ipcMain.handle('telemetry:setEnabled', async (_event, value: boolean) => {
-  try {
-    setTelemetryEnabled(value === true);
-    return ok(true);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('telemetry:setEnabled', async (value: boolean) => {
+  setTelemetryEnabled(value === true);
+  return true;
 });
 
 // Anonymous feature-usage events fired from the renderer (view opened, chat
@@ -1029,76 +951,61 @@ ipcMain.handle('telemetry:setEnabled', async (_event, value: boolean) => {
 // event name and flat string/number props survive, and strings are capped — so
 // even a buggy/compromised renderer can't smuggle session content, paths, or
 // other sensitive data into telemetry. `track()` itself is still opt-out gated.
-ipcMain.handle('telemetry:track', async (_event, name: unknown, props: unknown) => {
-  try {
-    if (typeof name !== 'string' || !/^[a-z0-9_]{1,40}$/i.test(name)) return ok(false);
-    let safe: Record<string, string | number> | undefined;
-    if (props && typeof props === 'object' && !Array.isArray(props)) {
-      safe = {};
-      for (const [k, v] of Object.entries(props as Record<string, unknown>)) {
-        if (Object.keys(safe).length >= 10) break;
-        if (!/^[a-z0-9_]{1,40}$/i.test(k)) continue;
-        if (typeof v === 'number' && Number.isFinite(v)) safe[k] = v;
-        else if (typeof v === 'string') safe[k] = v.slice(0, 80);
-      }
+handleIpc('telemetry:track', async (name: unknown, props: unknown) => {
+  if (typeof name !== 'string' || !/^[a-z0-9_]{1,40}$/i.test(name)) return false;
+  let safe: Record<string, string | number> | undefined;
+  if (props && typeof props === 'object' && !Array.isArray(props)) {
+    safe = {};
+    for (const [k, v] of Object.entries(props as Record<string, unknown>)) {
+      if (Object.keys(safe).length >= 10) break;
+      if (!/^[a-z0-9_]{1,40}$/i.test(k)) continue;
+      if (typeof v === 'number' && Number.isFinite(v)) safe[k] = v;
+      else if (typeof v === 'string') safe[k] = v.slice(0, 80);
     }
-    void track(name, safe);
-    return ok(true);
-  } catch (e) {
-    return err(e);
   }
+  void track(name, safe);
+  return true;
 });
 
 // Renderer-side crashes (React render errors, window `error`/`unhandledrejection`).
 // The renderer sends the three raw fields; the scrubbing that strips paths,
 // usernames and project names happens main-side in `trackError`, so it applies
 // no matter which side reported the error.
-ipcMain.handle(
-  'telemetry:trackError',
-  async (_event, payload: unknown, kind: unknown, severity: unknown) => {
-    try {
-      if (!payload || typeof payload !== 'object') return ok(false);
-      const p = payload as { name?: unknown; message?: unknown; stack?: unknown };
-      if (typeof p.message !== 'string') return ok(false);
-      void trackError(
-        {
-          name: typeof p.name === 'string' ? p.name : 'Error',
-          message: p.message,
-          stack: typeof p.stack === 'string' ? p.stack : undefined,
-        },
-        {
-          kind: kind === 'crash' || kind === 'unhandled' ? kind : 'handled',
-          severity: severity === 'fatal' ? 'fatal' : 'error',
-        }
-      );
-      return ok(true);
-    } catch (e) {
-      return err(e);
+handleIpc('telemetry:trackError', async (payload: unknown, kind: unknown, severity: unknown) => {
+  if (!payload || typeof payload !== 'object') return false;
+  const p = payload as { name?: unknown; message?: unknown; stack?: unknown };
+  if (typeof p.message !== 'string') return false;
+  void trackError(
+    {
+      name: typeof p.name === 'string' ? p.name : 'Error',
+      message: p.message,
+      stack: typeof p.stack === 'string' ? p.stack : undefined,
+    },
+    {
+      kind: kind === 'crash' || kind === 'unhandled' ? kind : 'handled',
+      severity: severity === 'fatal' ? 'fatal' : 'error',
     }
-  }
-);
+  );
+  return true;
+});
 
 // Update check against the GitHub releases API — see modules/update-checker.ts.
 // No auto-download/install (the app ships unsigned, macOS would quarantine a
 // silently swapped bundle); the renderer shows a notice linking to the release.
 // Screenshot mode stays offline and banner-free, like telemetry.
-ipcMain.handle('updates:check', async () => {
-  try {
-    if (process.env.SCREENSHOT_MODE) {
-      const v = app.getVersion();
-      return ok({
-        currentVersion: v,
-        latestVersion: v,
-        updateAvailable: false,
-        releaseName: null,
-        releaseUrl: RELEASES_PAGE_URL,
-        publishedAt: null,
-      });
-    }
-    return ok(await checkForUpdates(app.getVersion()));
-  } catch (e) {
-    return err(e);
+handleIpc('updates:check', async () => {
+  if (process.env.SCREENSHOT_MODE) {
+    const v = app.getVersion();
+    return {
+      currentVersion: v,
+      latestVersion: v,
+      updateAvailable: false,
+      releaseName: null,
+      releaseUrl: RELEASES_PAGE_URL,
+      publishedAt: null,
+    };
   }
+  return await checkForUpdates(app.getVersion());
 });
 
 // Which Claude Code the user actually has installed, asked straight to the CLI
@@ -1133,12 +1040,8 @@ ipcMain.handle('updates:claudeCodeVersion', async () => {
 // Reads the effective Claude Code configuration via the official Agent SDK.
 // `cwd` is optional; when omitted the reader resolves against the user's home
 // (the global/user scope shown by the Settings page).
-ipcMain.handle('config:getEffective', async (_event, cwd?: string) => {
-  try {
-    return ok(await readEffectiveConfig(cwd));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('config:getEffective', async (cwd?: string) => {
+  return await readEffectiveConfig(cwd);
 });
 
 // The store belongs to ClaudeLens; historical transcripts stay read-only.
@@ -1153,75 +1056,44 @@ const playbookHandlers: Record<string, (...args: unknown[]) => Promise<unknown>>
   dismiss: (hash, text) => dismissPrompt(PLAYBOOK_DIR, hash, text),
 };
 for (const [name, handler] of Object.entries(playbookHandlers)) {
-  ipcMain.handle(`playbook:${name}`, async (_event, ...args: unknown[]) => {
-    try {
-      return ok(await handler(...args));
-    } catch (error) {
-      return err(error);
-    }
+  handleIpc(`playbook:${name}`, async (...args: unknown[]) => {
+    return await handler(...args);
   });
 }
 
 // The session scratchpad: ClaudeLens's own state, one Markdown file per session.
 const NOTES_DIR = join(claudelensDir(), 'notes');
-ipcMain.handle('notes:get', async (_event, sessionId: string) => {
-  try {
-    return ok(await readSessionNotes(NOTES_DIR, sessionId));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('notes:get', async (sessionId: string) => {
+  return await readSessionNotes(NOTES_DIR, sessionId);
 });
-ipcMain.handle('notes:save', async (_event, sessionId: string, text: string) => {
-  try {
-    return ok(await writeSessionNotes(NOTES_DIR, sessionId, text));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('notes:save', async (sessionId: string, text: string) => {
+  return await writeSessionNotes(NOTES_DIR, sessionId, text);
 });
 
-ipcMain.handle('sessions:listByProject', async (_event, hash: string) => {
-  try {
-    const projectPath = projectDir(hash);
-    const sessions = await getSessionList(projectPath);
-    return ok(sessions);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('sessions:listByProject', async (hash: string) => {
+  const projectPath = projectDir(hash);
+  const sessions = await getSessionList(projectPath);
+  return sessions;
 });
 
-ipcMain.handle('memory:createTopic', async (_event, hash: string, input: TopicInput) => {
-  try {
-    const memoryDir = join(projectDir(hash), 'memory');
-    const filename = createTopic(memoryDir, input);
-    return ok({ filename });
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('memory:createTopic', async (hash: string, input: TopicInput) => {
+  const memoryDir = join(projectDir(hash), 'memory');
+  const filename = createTopic(memoryDir, input);
+  return { filename };
 });
 
-ipcMain.handle(
-  'memory:updateTopic',
-  async (_event, hash: string, filename: string, input: TopicInput) => {
-    try {
-      assertValidFilename(filename);
-      const memoryDir = join(projectDir(hash), 'memory');
-      updateTopic(memoryDir, filename, input);
-      return ok(null);
-    } catch (e) {
-      return err(e);
-    }
-  }
-);
+handleIpc('memory:updateTopic', async (hash: string, filename: string, input: TopicInput) => {
+  assertValidFilename(filename);
+  const memoryDir = join(projectDir(hash), 'memory');
+  updateTopic(memoryDir, filename, input);
+  return null;
+});
 
-ipcMain.handle('memory:deleteTopic', async (_event, hash: string, filename: string) => {
-  try {
-    assertValidFilename(filename);
-    const memoryDir = join(projectDir(hash), 'memory');
-    deleteTopic(memoryDir, filename);
-    return ok(null);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('memory:deleteTopic', async (hash: string, filename: string) => {
+  assertValidFilename(filename);
+  const memoryDir = join(projectDir(hash), 'memory');
+  deleteTopic(memoryDir, filename);
+  return null;
 });
 
 // Where a session's files live, for the SDK-backed readers. `projectDir` lets
@@ -1234,55 +1106,39 @@ function sessionSource(hash: string): SessionSource {
   return { projectDir: projectDir(hash), cwd: resolveRealPath(PROJECTS_DIR, hash) };
 }
 
-ipcMain.handle('sessions:getChat', async (_event, hash: string, filename: string) => {
-  try {
-    assertValidFilename(filename);
-    // POC: lo storico è letto ESCLUSIVAMENTE via Agent SDK (getSessionMessages).
-    // NB: tronca alla compaction (perde la storia pre-`/compact`).
-    const sessionId = filename.replace(/\.jsonl$/, '');
-    const messages = await readChatSessionViaSdk(sessionId, sessionSource(hash));
-    return ok(messages);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('sessions:getChat', async (hash: string, filename: string) => {
+  assertValidFilename(filename);
+  // POC: lo storico è letto ESCLUSIVAMENTE via Agent SDK (getSessionMessages).
+  // NB: tronca alla compaction (perde la storia pre-`/compact`).
+  const sessionId = filename.replace(/\.jsonl$/, '');
+  const messages = await readChatSessionViaSdk(sessionId, sessionSource(hash));
+  return messages;
 });
 
-ipcMain.handle('sessions:getSubagents', async (_event, hash: string, filename: string) => {
-  try {
-    assertValidFilename(filename);
-    // POC: metadati sub-agenti via SDK (listSubagents + getSubagentMessages).
-    const sessionId = filename.replace(/\.jsonl$/, '');
-    const metas = await readSessionSubagentsViaSdk(sessionId, sessionSource(hash));
-    return ok(metas);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('sessions:getSubagents', async (hash: string, filename: string) => {
+  assertValidFilename(filename);
+  // POC: metadati sub-agenti via SDK (listSubagents + getSubagentMessages).
+  const sessionId = filename.replace(/\.jsonl$/, '');
+  const metas = await readSessionSubagentsViaSdk(sessionId, sessionSource(hash));
+  return metas;
 });
 
-ipcMain.handle(
+handleIpc(
   'sessions:getSubagentTranscript',
-  async (_event, hash: string, filename: string, agentId: string) => {
-    try {
-      assertValidFilename(filename);
-      // POC: transcript sub-agente via SDK (getSubagentMessages).
-      const sessionId = filename.replace(/\.jsonl$/, '');
-      const messages = await readSubagentTranscriptViaSdk(sessionId, agentId, sessionSource(hash));
-      return ok(messages);
-    } catch (e) {
-      return err(e);
-    }
+  async (hash: string, filename: string, agentId: string) => {
+    assertValidFilename(filename);
+    // POC: transcript sub-agente via SDK (getSubagentMessages).
+    const sessionId = filename.replace(/\.jsonl$/, '');
+    const messages = await readSubagentTranscriptViaSdk(sessionId, agentId, sessionSource(hash));
+    return messages;
   }
 );
 
-ipcMain.handle('sessions:getArtifacts', async (_event, hash: string, filename: string) => {
-  try {
-    assertValidFilename(filename);
-    const projectPath = projectDir(hash);
-    const artifacts = await getSessionArtifacts(projectPath, TASKS_DIR, filename);
-    return ok(artifacts);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('sessions:getArtifacts', async (hash: string, filename: string) => {
+  assertValidFilename(filename);
+  const projectPath = projectDir(hash);
+  const artifacts = await getSessionArtifacts(projectPath, TASKS_DIR, filename);
+  return artifacts;
 });
 
 // Full-text search across the transcripts on disk (`modules/session-search.ts`).
@@ -1295,19 +1151,15 @@ ipcMain.handle('sessions:getArtifacts', async (_event, hash: string, filename: s
 // answers "the project's real cwd, or nothing" rather than handing back the
 // lossy inversion of the folder name. A search result names the project it
 // found; naming it with a guess is the mistake #224 was made of.
-ipcMain.handle('search:conversations', async (_event, request: unknown) => {
-  try {
-    const req = (request && typeof request === 'object' ? request : {}) as SearchRequest;
-    if (req.projectHash !== undefined) assertValidHash(req.projectHash);
-    const outcome = await searchSessions(
-      PROJECTS_DIR,
-      req,
-      hash => resolveProjectPathForPlan(hash) ?? undefined
-    );
-    return ok(outcome);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('search:conversations', async (request: unknown) => {
+  const req = (request && typeof request === 'object' ? request : {}) as SearchRequest;
+  if (req.projectHash !== undefined) assertValidHash(req.projectHash);
+  const outcome = await searchSessions(
+    PROJECTS_DIR,
+    req,
+    hash => resolveProjectPathForPlan(hash) ?? undefined
+  );
+  return outcome;
 });
 
 // ── exchange:* — the conversation a message between sessions belongs to ─────
@@ -1317,20 +1169,16 @@ ipcMain.handle('search:conversations', async (_event, request: unknown) => {
 // and answered in the main process for the reason search is: the transcripts
 // stay here, and only the resolved exchange crosses IPC. The request names a
 // session and a message id and reaches no filesystem path of its own.
-ipcMain.handle('exchange:get', async (_event, request: unknown) => {
-  try {
-    const req = (request && typeof request === 'object' ? request : {}) as Partial<ExchangeRequest>;
-    if (typeof req.sessionId !== 'string' || !req.sessionId) throw new Error('sessionId required');
-    if (typeof req.msgId !== 'string' || !req.msgId) throw new Error('msgId required');
-    const outcome = await readExchange(
-      PROJECTS_DIR,
-      { sessionId: req.sessionId, msgId: req.msgId },
-      hash => resolveProjectPathForPlan(hash) ?? undefined
-    );
-    return ok(outcome);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('exchange:get', async (request: unknown) => {
+  const req = (request && typeof request === 'object' ? request : {}) as Partial<ExchangeRequest>;
+  if (typeof req.sessionId !== 'string' || !req.sessionId) throw new Error('sessionId required');
+  if (typeof req.msgId !== 'string' || !req.msgId) throw new Error('msgId required');
+  const outcome = await readExchange(
+    PROJECTS_DIR,
+    { sessionId: req.sessionId, msgId: req.msgId },
+    hash => resolveProjectPathForPlan(hash) ?? undefined
+  );
+  return outcome;
 });
 
 // ── vault:* — the `[[wikilinks]]` Claude writes into a conversation ──────────
@@ -1343,17 +1191,13 @@ ipcMain.handle('exchange:get', async (_event, request: unknown) => {
 // the index under that root, never taken from the renderer's string.
 const MAX_VAULT_TARGETS = 64;
 
-ipcMain.handle('vault:resolveLinks', async (_event, root: unknown, targets: unknown) => {
-  try {
-    if (typeof root !== 'string' || !root) throw new Error('Missing project root');
-    if (!Array.isArray(targets)) throw new Error('targets must be an array');
-    const names = targets
-      .filter((t): t is string => typeof t === 'string')
-      .slice(0, MAX_VAULT_TARGETS);
-    return ok<VaultLinkAnswer[]>(resolveVaultLinks(root, names));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('vault:resolveLinks', async (root: unknown, targets: unknown) => {
+  if (typeof root !== 'string' || !root) throw new Error('Missing project root');
+  if (!Array.isArray(targets)) throw new Error('targets must be an array');
+  const names = targets
+    .filter((t): t is string => typeof t === 'string')
+    .slice(0, MAX_VAULT_TARGETS);
+  return resolveVaultLinks(root, names);
 });
 
 // Opening is deliberately the OS' job: the citations are PDFs as often as they
@@ -1361,16 +1205,12 @@ ipcMain.handle('vault:resolveLinks', async (_event, root: unknown, targets: unkn
 // picked. The `rel` came from `vault:resolveLinks`, and is re-resolved and
 // re-contained anyway — a handler that trusts its own earlier answer is a
 // handler that trusts the renderer.
-ipcMain.handle('vault:openFile', async (_event, root: unknown, rel: unknown) => {
-  try {
-    if (typeof root !== 'string') throw new Error('Missing project root');
-    if (typeof rel !== 'string') throw new Error('Missing file path');
-    const failure = await shell.openPath(resolveVaultFile(root, rel));
-    if (failure) throw new Error(failure);
-    return ok(null);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('vault:openFile', async (root: unknown, rel: unknown) => {
+  if (typeof root !== 'string') throw new Error('Missing project root');
+  if (typeof rel !== 'string') throw new Error('Missing file path');
+  const failure = await shell.openPath(resolveVaultFile(root, rel));
+  if (failure) throw new Error(failure);
+  return null;
 });
 
 // The project file explorer: one directory level, and one file as text. The
@@ -1379,26 +1219,18 @@ ipcMain.handle('vault:openFile', async (_event, root: unknown, rel: unknown) => 
 // own app through `vault:openFile` — the explorer adds no third read path.
 const assertProjectRoot = createProjectRootGuard(discoverKnownProjectPaths);
 
-ipcMain.handle('files:listDir', async (_event, root: unknown, rel: unknown) => {
-  try {
-    if (typeof root !== 'string' || !root) throw new Error('Missing project root');
-    if (typeof rel !== 'string') throw new Error('Missing directory path');
-    assertProjectRoot(root);
-    return ok(await listProjectDir(root, rel));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('files:listDir', async (root: unknown, rel: unknown) => {
+  if (typeof root !== 'string' || !root) throw new Error('Missing project root');
+  if (typeof rel !== 'string') throw new Error('Missing directory path');
+  assertProjectRoot(root);
+  return await listProjectDir(root, rel);
 });
 
-ipcMain.handle('files:readText', async (_event, root: unknown, rel: unknown) => {
-  try {
-    if (typeof root !== 'string' || !root) throw new Error('Missing project root');
-    if (typeof rel !== 'string') throw new Error('Missing file path');
-    assertProjectRoot(root);
-    return ok(await readProjectFile(root, rel));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('files:readText', async (root: unknown, rel: unknown) => {
+  if (typeof root !== 'string' || !root) throw new Error('Missing project root');
+  if (typeof rel !== 'string') throw new Error('Missing file path');
+  assertProjectRoot(root);
+  return await readProjectFile(root, rel);
 });
 
 // An image a message links by path, as a `data:` URI the CSP lets the renderer
@@ -1406,163 +1238,96 @@ ipcMain.handle('files:readText', async (_event, root: unknown, rel: unknown) => 
 // in `/private/tmp/claude-<uid>/…`) and the project root the chat is open on;
 // the bytes are sniffed, so only a raster image ever comes back — see the
 // module for why each fence is there.
-ipcMain.handle('images:read', async (_event, filePath: unknown, root: unknown) => {
-  try {
-    if (typeof filePath !== 'string' || !filePath) throw new Error('Missing file path');
-    const bases = [os.homedir(), os.tmpdir(), '/tmp'];
-    if (typeof root === 'string' && root) bases.push(root);
-    return ok<LocalImageAnswer>(await readLocalImage(filePath, bases));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('images:read', async (filePath: unknown, root: unknown) => {
+  if (typeof filePath !== 'string' || !filePath) throw new Error('Missing file path');
+  const bases = [os.homedir(), os.tmpdir(), '/tmp'];
+  if (typeof root === 'string' && root) bases.push(root);
+  return await readLocalImage(filePath, bases);
 });
 
 // The renderer sends what it showed: each selected path, and which of them the
 // dialog presented as `locked`. `required` is what makes the answer meaningful —
 // a delete that leaves the transcript behind is a failure, and without the flag
 // this handler had no way to say so.
-ipcMain.handle('sessions:deleteSession', async (_event, requests: unknown) => {
-  try {
-    if (!Array.isArray(requests)) throw new Error('requests must be an array');
-    const parsed = requests.map(r => {
-      const item = r as { path?: unknown; required?: unknown };
-      if (typeof item?.path !== 'string') throw new Error('each request needs a string path');
-      return { path: item.path, required: item.required === true };
-    });
-    return ok(deleteSessionArtifacts(parsed, CLAUDE_DIR));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('sessions:deleteSession', async (requests: unknown) => {
+  if (!Array.isArray(requests)) throw new Error('requests must be an array');
+  const parsed = requests.map(r => {
+    const item = r as { path?: unknown; required?: unknown };
+    if (typeof item?.path !== 'string') throw new Error('each request needs a string path');
+    return { path: item.path, required: item.required === true };
+  });
+  return deleteSessionArtifacts(parsed, CLAUDE_DIR);
 });
 
-ipcMain.handle('tasks:getByProject', async (_event, hash: string) => {
-  try {
-    const projectPath = projectDir(hash);
-    const groups = await getProjectTasks(projectPath, TASKS_DIR);
-    return ok(groups);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('tasks:getByProject', async (hash: string) => {
+  const projectPath = projectDir(hash);
+  const groups = await getProjectTasks(projectPath, TASKS_DIR);
+  return groups;
 });
 
-ipcMain.handle('plans:getByProject', async (_event, hash: string) => {
-  try {
-    const projectPath = projectDir(hash);
-    const groups = await getProjectPlans(projectPath);
-    return ok(groups);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('plans:getByProject', async (hash: string) => {
+  const projectPath = projectDir(hash);
+  const groups = await getProjectPlans(projectPath);
+  return groups;
 });
 
 // Senza hash: "non collegato" è vero rispetto all'intera installazione, non al
 // progetto aperto (la cartella dei piani è globale).
-ipcMain.handle('plans:getUnlinked', async () => {
-  try {
-    return ok(await getUnlinkedPlans(PROJECTS_DIR));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('plans:getUnlinked', async () => {
+  return await getUnlinkedPlans(PROJECTS_DIR);
 });
 
-ipcMain.handle('workflows:getByProject', async (_event, hash: string) => {
-  try {
-    const projectPath = projectDir(hash);
-    const groups = await getProjectWorkflows(projectPath);
-    return ok(groups);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('workflows:getByProject', async (hash: string) => {
+  const projectPath = projectDir(hash);
+  const groups = await getProjectWorkflows(projectPath);
+  return groups;
 });
 
-ipcMain.handle(
-  'workflows:getRun',
-  async (_event, hash: string, sessionId: string, runId: string) => {
-    try {
-      const projectPath = projectDir(hash);
-      const run = await getWorkflowRun(projectPath, sessionId, runId);
-      return ok(run);
-    } catch (e) {
-      return err(e);
-    }
-  }
-);
-
-ipcMain.handle('teams:getByProject', async (_event, hash: string) => {
-  try {
-    const projectPath = projectDir(hash);
-    const teams = await getProjectTeams(projectPath);
-    return ok(teams);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('workflows:getRun', async (hash: string, sessionId: string, runId: string) => {
+  const projectPath = projectDir(hash);
+  const run = await getWorkflowRun(projectPath, sessionId, runId);
+  return run;
 });
 
-ipcMain.handle('teams:getDetail', async (_event, hash: string, teamName: string) => {
-  try {
-    const projectPath = projectDir(hash);
-    const detail = await getTeamDetail(projectPath, teamName);
-    return ok(detail);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('teams:getByProject', async (hash: string) => {
+  const projectPath = projectDir(hash);
+  const teams = await getProjectTeams(projectPath);
+  return teams;
 });
 
-ipcMain.handle('rules:getByProject', async (_event, realPath: string) => {
-  try {
-    const rules = await readProjectRules(realPath);
-    return ok(rules);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('teams:getDetail', async (hash: string, teamName: string) => {
+  const projectPath = projectDir(hash);
+  const detail = await getTeamDetail(projectPath, teamName);
+  return detail;
 });
 
-ipcMain.handle('skills:getGlobal', async () => {
-  try {
-    return ok(await getGlobalSkills());
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('rules:getByProject', async (realPath: string) => {
+  const rules = await readProjectRules(realPath);
+  return rules;
 });
 
-ipcMain.handle('skills:getAll', async (_event, realPath: string) => {
-  try {
-    return ok(await getAllSkills(realPath));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('skills:getGlobal', async () => {
+  return await getGlobalSkills();
 });
 
-ipcMain.handle('agents:getGlobal', async () => {
-  try {
-    return ok(await getGlobalAgents());
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('skills:getAll', async (realPath: string) => {
+  return await getAllSkills(realPath);
 });
 
-ipcMain.handle('agents:getByProject', async (_event, realPath: string) => {
-  try {
-    return ok(await getProjectAgents(realPath));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('agents:getGlobal', async () => {
+  return await getGlobalAgents();
 });
 
-ipcMain.handle('plugins:getAll', async () => {
-  try {
-    return ok(await getInstalledPlugins());
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('agents:getByProject', async (realPath: string) => {
+  return await getProjectAgents(realPath);
 });
 
-ipcMain.handle('studio:getAll', async () => {
-  try {
-    return ok(await getStudioLibrary());
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('plugins:getAll', async () => {
+  return await getInstalledPlugins();
+});
+
+handleIpc('studio:getAll', async () => {
+  return await getStudioLibrary();
 });
 
 // Un projectPath arriva dal renderer: accetta solo i cwd scoperti dal registro
@@ -1592,99 +1357,57 @@ ipcMain.handle('studio:get', async (_event, name: string, projectPath?: string) 
   }
 });
 
-ipcMain.handle('studio:create', async (_event, input: Blueprint) => {
-  try {
-    return ok(await createStudioBlueprint(input));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('studio:create', async (input: Blueprint) => {
+  return await createStudioBlueprint(input);
 });
 
-ipcMain.handle(
+handleIpc(
   'studio:save',
-  async (
-    _event,
-    input: Blueprint,
-    fileName?: string,
-    projectPath?: string,
-    expectedSource?: string
-  ) => {
-    try {
-      return ok(
-        await saveBlueprint(input, fileName, checkedStudioProjectPath(projectPath), expectedSource)
-      );
-    } catch (e) {
-      return err(e);
-    }
+  async (input: Blueprint, fileName?: string, projectPath?: string, expectedSource?: string) => {
+    return await saveBlueprint(
+      input,
+      fileName,
+      checkedStudioProjectPath(projectPath),
+      expectedSource
+    );
   }
 );
 
-ipcMain.handle(
-  'studio:delete',
-  async (_event, name: string, alsoScript?: boolean, projectPath?: string) => {
-    try {
-      deleteBlueprint(name, alsoScript === true, checkedStudioProjectPath(projectPath));
-      return ok(null);
-    } catch (e) {
-      return err(e);
-    }
-  }
-);
+handleIpc('studio:delete', async (name: string, alsoScript?: boolean, projectPath?: string) => {
+  deleteBlueprint(name, alsoScript === true, checkedStudioProjectPath(projectPath));
+  return null;
+});
 
-ipcMain.handle(
+handleIpc(
   'studio:writeScript',
-  async (
-    _event,
-    fileName: string,
-    content: string,
-    projectPath?: string,
-    expectedSource?: string
-  ) => {
-    try {
-      return ok(
-        await writeNativeScript(
-          fileName,
-          content,
-          checkedStudioProjectPath(projectPath),
-          expectedSource
-        )
-      );
-    } catch (e) {
-      return err(e);
-    }
+  async (fileName: string, content: string, projectPath?: string, expectedSource?: string) => {
+    return await writeNativeScript(
+      fileName,
+      content,
+      checkedStudioProjectPath(projectPath),
+      expectedSource
+    );
   }
 );
 
 // In-memory compile+validate of an unsaved draft: feeds the editor's live
 // "compiles to" panel and checks bar without touching disk.
-ipcMain.handle('studio:preview', async (_event, input: Blueprint) => {
-  try {
-    const agents = await getGlobalAgents();
-    return ok({
-      script: compileBlueprint(input),
-      issues: validateBlueprint(input, { agentTypes: agents.map(a => a.name) }),
-    });
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('studio:preview', async (input: Blueprint) => {
+  const agents = await getGlobalAgents();
+  return {
+    script: compileBlueprint(input),
+    issues: validateBlueprint(input, { agentTypes: agents.map(a => a.name) }),
+  };
 });
 
-ipcMain.handle('skills:create', async (_event, input: SkillInput, projectPath?: string) => {
-  try {
-    const filePath = createSkill(input, projectPath);
-    return ok({ filePath });
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('skills:create', async (input: SkillInput, projectPath?: string) => {
+  const filePath = createSkill(input, projectPath);
+  return { filePath };
 });
 
-ipcMain.handle('agents:create', async (_event, input: AgentInput, projectPath?: string) => {
-  try {
-    const filePath = createAgent(input, projectPath);
-    return ok({ filePath });
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('agents:create', async (input: AgentInput, projectPath?: string) => {
+  const filePath = createAgent(input, projectPath);
+  return { filePath };
 });
 
 ipcMain.handle(
@@ -1726,13 +1449,9 @@ ipcMain.handle('agents:respawnBg', async (_event, id: string) => {
   return runClaudeCommand(['respawn', id]);
 });
 
-ipcMain.handle('agents:attachBg', async (_event, cwd: string, id: string) => {
-  try {
-    openInTerminal(cwd || os.homedir(), `claude attach ${id}`);
-    return ok(null);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('agents:attachBg', async (cwd: string, id: string) => {
+  openInTerminal(cwd || os.homedir(), `claude attach ${id}`);
+  return null;
 });
 
 async function runClaudeCommand(args: string[]): Promise<IpcResult<string>> {
@@ -1833,20 +1552,12 @@ ipcMain.handle('projects:getDescription', async (_event, realPath: string) => {
   }
 });
 
-ipcMain.handle('projects:detectDuplicates', async () => {
-  try {
-    return ok(detectDuplicateProjects(PROJECTS_DIR));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('projects:detectDuplicates', async () => {
+  return detectDuplicateProjects(PROJECTS_DIR);
 });
 
-ipcMain.handle('mcp:getGlobal', async () => {
-  try {
-    return ok(await getGlobalMcp());
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('mcp:getGlobal', async () => {
+  return await getGlobalMcp();
 });
 
 let currentAiProcess: ChildProcess | null = null;
@@ -1932,20 +1643,14 @@ ipcMain.handle('ai:stop', async () => {
 
 // Notes AI: one tool-less turn over a session's transcript (modules/ai-insights.ts).
 // The renderer sends the session id and the action; everything else is read here.
-ipcMain.handle('ai:insight', async (_event, sessionId: unknown, kind: unknown) => {
-  try {
-    return ok(
-      await runInsight(sessionId, kind, {
-        query: sdkQuery,
-        projectsDir: PROJECTS_DIR,
-        readSettings: () => normalizeAiSettings(readPrefs()[AI_SETTINGS_KEY]),
-        env: claudeEnv(),
-        executable: () => sdkExecutableOption(),
-      })
-    );
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('ai:insight', async (sessionId: unknown, kind: unknown) => {
+  return await runInsight(sessionId, kind, {
+    query: sdkQuery,
+    projectsDir: PROJECTS_DIR,
+    readSettings: () => normalizeAiSettings(readPrefs()[AI_SETTINGS_KEY]),
+    env: claudeEnv(),
+    executable: () => sdkExecutableOption(),
+  });
 });
 
 ipcMain.handle('ai:cancelInsight', async (_event, sessionId: unknown) => {
@@ -1953,12 +1658,8 @@ ipcMain.handle('ai:cancelInsight', async (_event, sessionId: unknown) => {
   return ok(null);
 });
 
-ipcMain.handle('ai:catalog', async () => {
-  try {
-    return ok(aiModelPrices());
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('ai:catalog', async () => {
+  return aiModelPrices();
 });
 
 // ─── Chat composer (Agent SDK with in-app approvals) ──────────────────────────
@@ -2274,28 +1975,22 @@ ipcMain.handle('sessions:endChat', async () => {
 // cancel what it asked; cancelling ends the question, never the session.
 const sideQuestions = new Map<string, AbortController>();
 
-ipcMain.handle(
+handleIpc(
   'sessions:sideQuestion',
-  async (_event, sessionId: unknown, question: unknown, history: unknown, requestId: unknown) => {
+  async (sessionId: unknown, question: unknown, history: unknown, requestId: unknown) => {
+    if (typeof requestId !== 'string' || !requestId) throw new Error('Missing request id');
+    if (sideQuestions.has(requestId)) throw new Error('Request already running');
+    const request = parseSideQuestionRequest(sessionId, question, history);
+    const session = currentChatSession;
+    if (!session || session.sessionId !== request.sessionId) {
+      throw new Error('No live chat for this session — send a message first, then ask with /btw.');
+    }
+    const abort = new AbortController();
+    sideQuestions.set(requestId, abort);
     try {
-      if (typeof requestId !== 'string' || !requestId) throw new Error('Missing request id');
-      if (sideQuestions.has(requestId)) throw new Error('Request already running');
-      const request = parseSideQuestionRequest(sessionId, question, history);
-      const session = currentChatSession;
-      if (!session || session.sessionId !== request.sessionId) {
-        throw new Error(
-          'No live chat for this session — send a message first, then ask with /btw.'
-        );
-      }
-      const abort = new AbortController();
-      sideQuestions.set(requestId, abort);
-      try {
-        return ok(await session.askSideQuestion(request.question, request.history, abort.signal));
-      } finally {
-        sideQuestions.delete(requestId);
-      }
-    } catch (e) {
-      return err(e);
+      return await session.askSideQuestion(request.question, request.history, abort.signal);
+    } finally {
+      sideQuestions.delete(requestId);
     }
   }
 );
@@ -2426,29 +2121,17 @@ ipcMain.handle('terminal:kill', async (_event, id: string) => {
 // Resolved per call: a dev build points the state directory elsewhere at startup.
 const remoteHostsFile = () => join(claudelensDir(), 'remote-hosts.json');
 
-ipcMain.handle('remote:listHosts', async () => {
-  try {
-    return ok(readRemoteHosts(remoteHostsFile()));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('remote:listHosts', async () => {
+  return readRemoteHosts(remoteHostsFile());
 });
 
-ipcMain.handle('remote:saveHost', async (_event, input: RemoteHostInput) => {
-  try {
-    return ok(saveRemoteHost(remoteHostsFile(), input));
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('remote:saveHost', async (input: RemoteHostInput) => {
+  return saveRemoteHost(remoteHostsFile(), input);
 });
 
-ipcMain.handle('remote:deleteHost', async (_event, id: string) => {
-  try {
-    deleteRemoteHost(remoteHostsFile(), id);
-    return ok(null);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('remote:deleteHost', async (id: string) => {
+  deleteRemoteHost(remoteHostsFile(), id);
+  return null;
 });
 
 ipcMain.handle(
@@ -2588,12 +2271,8 @@ const spawnLensChannel: LensSpawner = (args, handlers) => {
   return { write: data => writeTerminal(id, data), kill: () => killTerminal(id) };
 };
 
-ipcMain.handle('remote:getLensState', async (_event, terminalId: string) => {
-  try {
-    return ok(remoteLenses.get(terminalId)?.snapshot() ?? null);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('remote:getLensState', async (terminalId: string) => {
+  return remoteLenses.get(terminalId)?.snapshot() ?? null;
 });
 
 ipcMain.handle('remote:answerLens', async (_event, terminalId: string, text: string) => {
@@ -2608,13 +2287,9 @@ ipcMain.handle('remote:answerLens', async (_event, terminalId: string, text: str
   }
 });
 
-ipcMain.handle('remote:retryLens', async (_event, terminalId: string) => {
-  try {
-    remoteLenses.get(terminalId)?.retry();
-    return ok(null);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('remote:retryLens', async (terminalId: string) => {
+  remoteLenses.get(terminalId)?.retry();
+  return null;
 });
 
 // The terminal pane's clipboard, read/written through the main process rather
@@ -2624,51 +2299,31 @@ ipcMain.handle('remote:retryLens', async (_event, terminalId: string) => {
 // copy-paste bindings use both (macOS gets the native Cmd+V paste), and every
 // platform writes through here when a program in the pane copies with OSC 52 —
 // Claude Code's `c to copy` over ssh (#293) — see TerminalPane.
-ipcMain.handle('clipboard:readText', async () => {
-  try {
-    return ok(clipboard.readText());
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('clipboard:readText', async () => {
+  return clipboard.readText();
 });
 
-ipcMain.handle('clipboard:writeText', async (_event, text: string) => {
-  try {
-    clipboard.writeText(text);
-    return ok(null);
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('clipboard:writeText', async (text: string) => {
+  clipboard.writeText(text);
+  return null;
 });
 
 // ─── Live Monitor IPC ─────────────────────────────────────────────────────────
 
-ipcMain.handle('live:getActiveSessions', async () => {
-  try {
-    return ok(await readActiveSessions());
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('live:getActiveSessions', async () => {
+  return await readActiveSessions();
 });
 
-ipcMain.handle('live:getSessions', async () => {
-  try {
-    return ok(getBgSessions());
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('live:getSessions', async () => {
+  return getBgSessions();
 });
 
 // What each live session is doing right now (Monitor). Deliberately NOT joined
 // with the registry here: the renderer already receives `ActiveSession[]` on its
 // own push channel, and shipping a second copy of it would make two channels
 // disagree about the same session for one debounce window.
-ipcMain.handle('live:getActivity', async () => {
-  try {
-    return ok(getSessionActivity());
-  } catch (e) {
-    return err(e);
-  }
+handleIpc('live:getActivity', async () => {
+  return getSessionActivity();
 });
 
 ipcMain.handle('live:startWatch', async (event, hash: string, sessionId?: string) => {
