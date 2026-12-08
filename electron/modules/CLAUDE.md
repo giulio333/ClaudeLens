@@ -79,8 +79,8 @@ under `test/`; this file keeps the rules that span modules and the traps a reade
 - Rates are copied from the official pricing page, never derived (cache reads are not always 0.1x
   input), and stamped in `PRICING_LAST_UPDATED`. The `new-claude-model` skill holds the procedure.
 - The family fallback anchors on the current generation: an anchor on a retired model billed every
-  Opus 4.5+ session 3x. `opus` stays on Opus 5 on purpose — the alias target and the dearer model,
-  as the comment on `getPricing` says. A dated price change goes in `SCHEDULED` and is re-verified
+  Opus 4.5+ session 3x. `opus` stays on Opus 5 and `haiku` on Haiku 4.5 on purpose — the dearer
+  model of the family, so an unlisted id is priced upwards, as the comment on `getPricing` says. A dated price change goes in `SCHEDULED` and is re-verified
   before its date: Sonnet 5's announced rise was called off.
 - Cache writes: 1-hour writes at 2x input, read from the usage's `cache_creation` breakdown; a row
   with no breakdown falls back to the 5-minute rate (1.25x).

@@ -204,7 +204,8 @@ function scheduledPricing(key: string, at: string | undefined): ModelPricing | u
  * `opus` on a retired model is what made every unlisted Opus cost 3x too much.
  * `opus` stays on Opus 5 although Opus 5.5 is newer: Opus 5 is what Claude
  * Code's `opus` alias resolves to, and 5.5 is the cheaper of the two, so an
- * unlisted Opus is priced upwards rather than below what it may cost.
+ * unlisted Opus is priced upwards rather than below what it may cost. `haiku`
+ * stays on Haiku 4.5 for the same reason: 5.5 costs a tenth of it.
  */
 function getPricing(model: string | undefined, at?: string): ModelPricing {
   if (!model) return PRICING['claude-sonnet-4-6'];
