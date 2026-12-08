@@ -17,6 +17,7 @@ import {
   CLAUDE_MD_BASENAMES,
   IpcResult,
   PROJECTS_DIR,
+  assertKnownProjectRoot,
   assertSafeWritePath,
   assertValidFilename,
   err,
@@ -70,6 +71,7 @@ export function registerMemoryIpc(): void {
   });
 
   handleIpc('claudeMd:getHierarchy', async (realPath: string) => {
+    assertKnownProjectRoot(realPath);
     return await getClaudeMdHierarchy(realPath);
   });
 
@@ -79,7 +81,10 @@ export function registerMemoryIpc(): void {
   });
 
   handleIpc('claudeMd:writeFile', async (filePath: string, content: string) => {
-    const safePath = assertSafeWritePath(filePath, { allowedBasenames: CLAUDE_MD_BASENAMES });
+    const safePath = assertSafeWritePath(filePath, {
+      allowedBasenames: CLAUDE_MD_BASENAMES,
+      claudeMdScope: true,
+    });
     writeClaudeMdFile(safePath, content);
     return null;
   });
@@ -87,7 +92,6 @@ export function registerMemoryIpc(): void {
   handleIpc('markdownFile:write', async (filePath: string, content: string) => {
     const fs = require('fs') as typeof import('fs');
     const safePath = assertSafeWritePath(filePath, {
-      requireUnderHome: true,
       markdownEntityScope: true,
     });
     const dir = require('path').dirname(safePath) as string;
@@ -100,7 +104,6 @@ export function registerMemoryIpc(): void {
     const fs = require('fs') as typeof import('fs');
     const path = require('path') as typeof import('path');
     const safePath = assertSafeWritePath(filePath, {
-      requireUnderHome: true,
       markdownEntityScope: true,
     });
     if (fs.existsSync(safePath)) fs.rmSync(safePath);
@@ -126,7 +129,10 @@ export function registerMemoryIpc(): void {
 
   handleIpc('claudeMd:deleteFile', async (filePath: string) => {
     const fs = require('fs') as typeof import('fs');
-    const safePath = assertSafeWritePath(filePath, { allowedBasenames: CLAUDE_MD_BASENAMES });
+    const safePath = assertSafeWritePath(filePath, {
+      allowedBasenames: CLAUDE_MD_BASENAMES,
+      claudeMdScope: true,
+    });
     if (fs.existsSync(safePath)) fs.rmSync(safePath);
     return null;
   });

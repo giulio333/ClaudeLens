@@ -43,7 +43,7 @@ function resolveSkillFile(skillPath: string, relPath: string): string {
   const skillDir = path.dirname(skillPath);
   const target = path.resolve(skillDir, relPath);
   return assertSafeWritePath(target, {
-    requireUnderHome: true,
+    markdownEntityScope: true,
     requireUnder: skillDir,
     allowAnyExtension: true,
   });

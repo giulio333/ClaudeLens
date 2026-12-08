@@ -2,12 +2,17 @@
 // paths and the checks on what the renderer sends.
 
 import { ipcMain } from 'electron';
-import { basename, delimiter, isAbsolute, join, sep } from 'path';
-import os from 'os';
+import { basename, delimiter, dirname, isAbsolute, join, sep } from 'path';
 
 import { type SessionSource } from '../modules/session-reader';
 import { claudeExtraDirs } from '../modules/claude-executable';
-import { resolveRealPath, hasResolvedCwd, canonicalize, CLAUDE_DIR } from '../utils';
+import {
+  resolveRealPath,
+  hasResolvedCwd,
+  canonicalize,
+  discoverKnownProjectPaths,
+  CLAUDE_DIR,
+} from '../utils';
 
 export const PROJECTS_DIR = join(CLAUDE_DIR, 'projects');
 export const TASKS_DIR = join(CLAUDE_DIR, 'tasks');
@@ -65,26 +70,44 @@ export function assertValidFilename(filename: string): void {
 
 interface SafeWritePathOptions {
   allowedBasenames?: ReadonlySet<string>;
-  // I CLAUDE.md di progetto possono stare fuori dalla home (realPath = cwd letto dal .jsonl),
-  // quindi il containment nella home si applica solo ai path sotto ~/.claude (markdownFile:*).
-  // Gli agenti/skill di progetto vivono in {projectPath}/.claude/agents|skills/, fuori da CLAUDE_DIR
-  // ma sempre sotto home — quindi markdownFile:* usa requireUnderHome.
-  requireUnderHome?: boolean;
+  // A project CLAUDE.md: only inside a project the registry knows (its root or a
+  // subfolder, where getClaudeMdHierarchy finds them).
+  claudeMdScope?: boolean;
   // Confinamento più stretto a una directory specifica.
   requireUnder?: string;
   // Per markdownFile:*: accetta solo path sotto ~/.claude (global agents/skills/
-  // plans/CLAUDE.md) oppure dentro un segmento `{progetto}/.claude/agents|skills/`
-  // (entità di progetto). Blocca qualunque altro .md sotto la home (es. un README
-  // di progetto), restringendo il blast radius all'invariante ~/.claude + .claude/.
+  // plans/CLAUDE.md) oppure dentro `{progetto}/.claude/agents|skills/` di un progetto
+  // che il registro conosce. Blocca qualunque altro .md (es. un README di progetto).
   markdownEntityScope?: boolean;
   // Skip the `.md`-only basename check. Used by skills:* file IPC, which edits
   // arbitrary supporting files (scripts, json, …) confined via `requireUnder`.
   allowAnyExtension?: boolean;
 }
 
+/** The registry's project roots, canonicalized like the paths they are compared to. */
+function knownProjectRoots(): string[] {
+  return discoverKnownProjectPaths().map(canonicalize);
+}
+
+/** Where `/.claude/agents/` or `/.claude/skills/` starts in `path`, or -1. */
+function entityDirIndex(path: string): number {
+  const hits = ['agents', 'skills']
+    .map(kind => path.indexOf(`${sep}.claude${sep}${kind}${sep}`))
+    .filter(i => i >= 0);
+  return hits.length ? Math.min(...hits) : -1;
+}
+
+/** A project root the renderer names (e.g. for the CLAUDE.md hierarchy) must be
+ *  one the registry knows, never an arbitrary folder to walk. */
+export function assertKnownProjectRoot(projectPath: string): void {
+  if (typeof projectPath !== 'string' || !knownProjectRoots().includes(canonicalize(projectPath))) {
+    throw new Error(`Unknown project path "${projectPath}".`);
+  }
+}
+
 // Valida un path fornito dal renderer prima di scriverci/cancellarlo (vedi #14):
 // dev'essere assoluto, normalizzato (collassa `..`/`.`) e con un basename ammesso
-// (allowlist) oppure `.md`; opzionalmente contenuto nella home. Ritorna il path normalizzato.
+// (allowlist) oppure `.md`; opzionalmente dentro un progetto noto. Ritorna il path normalizzato.
 export function assertSafeWritePath(filePath: string, opts: SafeWritePathOptions = {}): string {
   if (!filePath || typeof filePath !== 'string') throw new Error('Missing filePath');
   if (!isAbsolute(filePath)) throw new Error('Path must be absolute');
@@ -93,12 +116,6 @@ export function assertSafeWritePath(filePath: string, opts: SafeWritePathOptions
   const resolved = canonicalize(filePath);
   // Canonicalize the comparison bases too, so a symlinked home / ~/.claude
   // (common on macOS) doesn't make a legitimately-in-bounds canonical path fail.
-  if (opts.requireUnderHome) {
-    const home = canonicalize(os.homedir());
-    if (resolved !== home && !resolved.startsWith(home + sep)) {
-      throw new Error('Path must be under home directory');
-    }
-  }
   if (opts.requireUnder) {
     const baseDir = canonicalize(opts.requireUnder);
     if (resolved !== baseDir && !resolved.startsWith(baseDir + sep)) {
@@ -108,12 +125,24 @@ export function assertSafeWritePath(filePath: string, opts: SafeWritePathOptions
   if (opts.markdownEntityScope) {
     const claudeDir = canonicalize(CLAUDE_DIR);
     const underClaude = resolved === claudeDir || resolved.startsWith(claudeDir + sep);
-    // Project-scoped agents/skills live at {projectRealPath}/.claude/(agents|skills)/…
-    const inProjectEntityDir =
-      resolved.includes(`${sep}.claude${sep}agents${sep}`) ||
-      resolved.includes(`${sep}.claude${sep}skills${sep}`);
-    if (!underClaude && !inProjectEntityDir) {
-      throw new Error('Path must be under ~/.claude or a project .claude/agents|skills directory');
+    if (!underClaude) {
+      // Project-scoped agents/skills live at {projectRealPath}/.claude/(agents|skills)/…,
+      // and {projectRealPath} must be a project the registry knows (#256).
+      const at = entityDirIndex(resolved);
+      if (at < 0) {
+        throw new Error(
+          'Path must be under ~/.claude or a project .claude/agents|skills directory'
+        );
+      }
+      if (!knownProjectRoots().includes(resolved.slice(0, at))) {
+        throw new Error('Path is not in a project ClaudeLens knows');
+      }
+    }
+  }
+  if (opts.claudeMdScope) {
+    const dir = dirname(resolved);
+    if (!knownProjectRoots().some(root => dir === root || dir.startsWith(root + sep))) {
+      throw new Error('Path is not in a project ClaudeLens knows');
     }
   }
   const base = basename(resolved);
