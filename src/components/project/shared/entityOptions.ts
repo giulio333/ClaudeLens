@@ -188,6 +188,14 @@ export const AGENT_OPTION_DEFS: OptionDef[] = [
 
 export const SKILL_OPTION_DEFS: OptionDef[] = [
   {
+    key: 'background',
+    label: 'background',
+    frontmatterKey: 'background',
+    blurb:
+      'Set to false to keep a running skill in the conversation in Desktop, Cloud, and Remote Control.',
+    isBool: true,
+  },
+  {
     key: 'argumentHint',
     label: 'argument-hint',
     frontmatterKey: 'argument-hint',

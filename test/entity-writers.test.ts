@@ -84,6 +84,23 @@ describe('createSkill (issue #58)', () => {
     expect(readFileSync(filePath, 'utf-8')).toContain('Body');
   });
 
+  it('round-trips an explicit background opt-out through creation and visual edits', async () => {
+    const input = { name: 'foreground-skill', content: 'Body', background: false };
+    const filePath = createSkill(input, proj);
+    const dir = join(proj, '.claude', 'skills', input.name);
+
+    expect(readFileSync(filePath, 'utf-8')).toMatch(/^background: false$/m);
+    const skill = (await readSkillDir(dir, 'project'))!;
+    expect(skill).toHaveProperty('background', false);
+
+    const raw = serializeSkill(asSkill(skill), skill.content, {
+      description: 'Updated description',
+      options: readOptions(asRecord(skill), SKILL_OPTION_DEFS),
+    });
+    writeFileSync(filePath, raw);
+    expect(await readSkillDir(dir, 'project')).toHaveProperty('background', false);
+  });
+
   it('rejects a traversal name instead of escaping the skills dir', () => {
     expect(() => createSkill({ name: '../../../../tmp/x', content: 'x' }, proj)).toThrow(
       /Invalid name/

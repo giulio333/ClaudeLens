@@ -30,6 +30,7 @@ export interface Skill {
   argumentHint?: string;
   disableModelInvocation?: boolean;
   userInvocable?: boolean;
+  background?: boolean;
   allowedTools?: string[];
   model?: string;
   context?: string;
@@ -206,6 +207,7 @@ interface SkillFrontmatter {
   argumentHint?: string;
   disableModelInvocation?: boolean;
   userInvocable?: boolean;
+  background?: boolean;
   allowedTools?: string[];
   model?: string;
   context?: string;
@@ -255,6 +257,7 @@ export async function readSkillDir(
       argumentHint: frontmatter.argumentHint,
       disableModelInvocation: frontmatter.disableModelInvocation,
       userInvocable: frontmatter.userInvocable,
+      background: frontmatter.background,
       allowedTools: frontmatter.allowedTools,
       model: frontmatter.model,
       context: frontmatter.context,
