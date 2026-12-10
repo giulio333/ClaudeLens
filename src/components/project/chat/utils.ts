@@ -18,6 +18,8 @@ export type ChatDetailsFilter = 'all' | 'minimal';
 export type ToolGroup = {
   use: Extract<ChatContentBlock, { type: 'tool_use' }>;
   result: Extract<ChatContentBlock, { type: 'tool_result' }> | null;
+  /** Set when View change opens a specific topic, including multi-file shell calls. */
+  memoryChangePath?: string;
 };
 
 // Automatic harness notification emitted when a background task/agent completes.

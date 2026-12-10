@@ -94,6 +94,7 @@ export function TeamDetailView({
       >
         <SubagentTranscriptPanel
           hash={project.hash}
+          projectRoot={project.realPath}
           sessionFilename={transcript.entry.filename}
           agentId={transcript.entry.agentId}
           subagentType={transcript.member.name}

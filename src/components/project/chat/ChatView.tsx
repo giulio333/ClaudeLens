@@ -3,7 +3,7 @@ import type { MutableRefObject, ReactNode } from 'react';
 import { useActiveSessions, useChatSession } from '../../../hooks/useIPC';
 import { SessionSummary, Skill, Agent } from '../../../hooks/useIPC';
 import { sessionTitle } from '../utils';
-import { buildProcessedMessages, ToolGroup, resolveToolIcon, toolRunStatus } from './utils';
+import { buildProcessedMessages, ToolGroup, toolRunStatus } from './utils';
 import { LiveInTerminalBadge } from './atoms';
 import { ToolDetailPanel } from './ToolDetailPanel';
 import { VaultLinksProvider } from '../../VaultLinks';
@@ -11,6 +11,7 @@ import type { RemoteTranscript } from '../../remote-origin';
 import { withBranchMarkers } from './git-state';
 import { TopBar } from '../shared/TopBar';
 import { CloseOverlayButton } from '../shared/CloseOverlayButton';
+import { overlayCrumb } from '../shared/session-overlay';
 import { DeleteSessionDialog } from '../shared/DeleteSessionDialog';
 import { SessionColorIdentity } from '../shared/SessionColorIdentity';
 import { SessionGraphView } from './graph/SessionGraphView';
@@ -142,6 +143,7 @@ export function ChatView({
   // The top bar's arrow, the session crumb and Esc all walk this — the panels
   // themselves draw no back button when this view owns the chrome.
   const detailBack = selectedTool ? () => setSelectedTool(null) : null;
+  const crumb = selectedTool ? overlayCrumb({ kind: 'tool', group: selectedTool }) : null;
   // Whether an overlay / alternate mode is covering the chat workspace. The
   // workspace is then hidden (display:none) but never unmounted — see the
   // comment at the render site.
@@ -183,20 +185,17 @@ export function ChatView({
                 onClick: detailBack ?? undefined,
                 title: detailBack ? 'Back to chat (Esc)' : undefined,
               },
-              ...(selectedTool
+              ...(crumb
                 ? [
                     {
                       accent: true,
                       label: (
                         <span className="inline-flex items-center" style={{ gap: 6 }}>
-                          <span aria-hidden>
-                            {resolveToolIcon(
-                              selectedTool.use.name,
-                              selectedTool.use.input as Record<string, unknown>
-                            )}
-                          </span>
+                          {crumb.icon && <span aria-hidden>{crumb.icon}</span>}
                           <span style={{ letterSpacing: '0.1em' }}>
-                            {selectedTool.use.name.toUpperCase()}
+                            {crumb.kind === 'tool'
+                              ? crumb.label.toUpperCase()
+                              : `${crumb.kind} · ${crumb.label}`}
                           </span>
                         </span>
                       ),
@@ -209,7 +208,7 @@ export function ChatView({
                 // The detail owns the bar while it is open: the session's own
                 // controls (tags, Chat/Timeline) act on what is behind it.
                 <>
-                  {selectedTool && (
+                  {selectedTool && crumb?.kind === 'tool' && (
                     <span
                       className={`cl-tool-status ${toolRunStatus(selectedTool.result, selectedTool.use.name).tone}`}
                     >
@@ -312,6 +311,8 @@ export function ChatView({
           <ToolDetailPanel
             group={selectedTool}
             onBack={() => setSelectedTool(null)}
+            projectHash={remote ? null : project.hash}
+            projectRoot={remote ? undefined : project.realPath}
             chromeless={!embedded}
           />
         ) : isError ? (

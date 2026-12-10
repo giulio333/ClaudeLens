@@ -3,8 +3,8 @@
 // A memory row of Mission Control's rail opens the topic on the Files page —
 // the same page a project file opens on — and not the tool call that wrote it.
 // The claims: the page is read from the memory reader (the history folder is
-// not a project root `files:readText` may read), its document reading leaves
-// the frontmatter to Source, a `[[link]]` in it is not drawn as a missing
+// not a project root `files:readText` may read), its preview shows the note
+// and its metadata, a `[[link]]` in it is not drawn as a missing
 // project file, and a topic no longer there falls back to the operation.
 
 import { StrictMode } from 'react';
@@ -13,6 +13,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatMessage, MemoryData } from '../src/types';
 import { ThemeContext } from '../src/hooks/useTheme';
+import { MemoryFileViewer } from '../src/components/project/files/FileViewer';
 import { installFakeElectronAPI, ok, type FakeBridge } from './helpers/fake-electron-api';
 import { memoryTopicSource, memoryTopicText } from '../src/components/project/files/file-viewer';
 
@@ -28,6 +29,9 @@ const CONTENT = [
   'description: a fact worth keeping',
   'metadata:',
   '  type: project',
+  '  modified: 2026-10-05T10:00:00Z',
+  '  originSessionId: session-a',
+  '  node_type: memory',
   '---',
   '',
   '# Heading of the topic',
@@ -163,16 +167,25 @@ const memoryRow = async () => {
 };
 
 describe('a memory row of the rail', () => {
-  it('opens the topic on the Files page, frontmatter left to Source', async () => {
+  it('opens the note with its type and date, and lets the reader expand technical metadata', async () => {
     mountMissionControl();
     fireEvent.click(await memoryRow());
     await screen.findByRole('heading', { name: 'Heading of the topic' });
-    const page = document.querySelector('.cl-fview')!;
+    const page = document.querySelector('.cl-fview--memory')!;
     expect(page.querySelector('.cl-fview-name')?.textContent).toBe('first-topic.md');
     expect(page.textContent).not.toContain('description: a fact worth keeping');
     // …and reads it as properties: the description as the lead, the type tinted.
     expect(page.querySelector('.cl-fview-fm-lead')?.textContent).toBe('a fact worth keeping');
     expect(page.querySelector('.cl-fview-fm-type')?.textContent).toBe('project');
+    expect(screen.getByText('Updated')).toBeTruthy();
+    const metadata = screen.getByText('Metadata');
+    const details = metadata.closest('details')!;
+    expect(details.open).toBe(false);
+    fireEvent.click(metadata);
+    expect(details.open).toBe(true);
+    expect(details.textContent).toContain('Origin session');
+    expect(details.textContent).toContain('session-a');
+    expect(details.textContent).toContain('Node type');
     // A topic's [[link]] names another topic: not a project file, so no chip.
     expect(page.querySelector('.cl-wikilink')).toBeNull();
     expect(bridge.api.files.readText).not.toHaveBeenCalled();
@@ -240,21 +253,40 @@ describe('the operations under a memory row', () => {
 });
 
 describe('where a topic is read from', () => {
+  it('uses disk enrichment in Preview and keeps the recorded Write in Source', async () => {
+    const snapshot = CONTENT.replace(/^ {2}(originSessionId|modified|node_type):.*\n/gm, '');
+    render(
+      <StrictMode>
+        <QueryClientProvider client={client}>
+          <MemoryFileViewer path={TOPIC} projectHash="project-a" change={{ snapshot }} />
+        </QueryClientProvider>
+      </StrictMode>
+    );
+    expect(await screen.findByText('Updated')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy recorded source' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Source' }));
+    const code = document.querySelector('.cl-fview-code')!;
+    expect(code.textContent).toContain('Heading of the topic');
+    expect(code.textContent).not.toContain('originSessionId');
+  });
+
   it('a user-level topic from the project in its path, which may be another one', () => {
     expect(memoryTopicSource('/h/.claude/projects/other/memory/a.md', 'mine')).toEqual({
       hash: 'other',
       level: 'user',
     });
-    expect(memoryTopicSource('/repo/.claude/memory/a.md', 'mine')).toEqual({
+    expect(memoryTopicSource('/repo/.claude/memory/a.md', 'mine', '/repo')).toEqual({
       hash: 'mine',
       level: 'project',
     });
+    expect(memoryTopicSource('/other/.claude/memory/a.md', 'mine', '/repo')).toBeNull();
     expect(memoryTopicSource('/repo/src/a.md', 'mine')).toBeNull();
   });
 
-  it('a topic the index points at by path is found by its file name', () => {
-    const data = memoryData({ 'nested/a.md': 'A' });
+  it('matches nested topics by path even when another topic has the same file name', () => {
+    const data = memoryData({ 'nested/a.md': 'A', 'a.md': 'Different topic' });
     expect(memoryTopicText(data, '/h/.claude/projects/p/memory/nested/a.md', 'user')).toBe('A');
+    expect(memoryTopicText(data, '/h/.claude/projects/p/memory/other/a.md', 'user')).toBeNull();
     expect(memoryTopicText(data, '/h/.claude/projects/p/memory/b.md', 'user')).toBeNull();
   });
 });

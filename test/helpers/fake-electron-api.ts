@@ -54,6 +54,7 @@ import type {
   LiveEvent,
   LiveWatchStatus,
   McpData,
+  MemoryData,
   SessionActivity,
   SessionArtifacts,
   SessionSummary,
@@ -318,6 +319,16 @@ export function createFakeElectronAPI(channels: FakeChannels) {
 
   const memory = {
     listProjects: vi.fn(async () => ok<Array<{ hash: string; realPath: string }>>([])),
+    getProject: vi.fn(async (_hash: string) =>
+      ok<MemoryData>({
+        index: [],
+        topics: {},
+        memoryMd: null,
+        projectLevelIndex: [],
+        projectLevelTopics: {},
+        projectLevelMemoryMd: null,
+      })
+    ),
   };
 
   // `~/.claude/tasks`, grouped per session. No tasks until a test scripts them.

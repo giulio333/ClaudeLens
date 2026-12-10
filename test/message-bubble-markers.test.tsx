@@ -10,17 +10,20 @@
 //    because the only signal for it (`isSkill`) is set from a transcript row
 //    the SDK read drops.
 
-import { describe, it, expect, afterEach, vi } from 'vitest';
-import { StrictMode } from 'react';
+import { describe, it, expect, afterEach } from 'vitest';
+import { StrictMode, useState } from 'react';
 import { cleanup, render, fireEvent } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AdvisorBadge, MessageBubble } from '../src/components/project/chat/MessageBubble';
+import { SessionDetailPanel } from '../src/components/project/shared/SessionDetailPanel';
 import {
   buildProcessedMessages,
   buildRenderItems,
   describeTurn,
 } from '../src/components/project/chat/utils';
-import type { ChatDetailsFilter } from '../src/components/project/chat/utils';
+import type { ChatDetailsFilter, ToolGroup } from '../src/components/project/chat/utils';
 import type { AdvisorConsult, ChatMessage, SentMessage } from '../src/types';
+import { installFakeElectronAPI, ok } from './helpers/fake-electron-api';
 
 afterEach(cleanup);
 
@@ -71,7 +74,7 @@ describe('a message absorbed into the running turn', () => {
 describe('memory changes in the transcript', () => {
   const file = '/home/example/.claude/projects/example/memory/feedback_reports.md';
 
-  it('keeps a confirmed memory-only update visible in MIN and opens its change', () => {
+  it('keeps a confirmed memory-only update visible in MIN and opens the memory preview and diff', async () => {
     const assistant: ChatMessage = {
       uuid: 'memory-update',
       role: 'assistant',
@@ -94,14 +97,54 @@ describe('memory changes in the transcript', () => {
     const [processed] = buildProcessedMessages([assistant, result]);
     expect(describeTurn(processed, 'minimal').toolsOnly).toBe(false);
 
-    const onOpenToolDetail = vi.fn();
-    const view = mount(assistant, { processed, onOpenToolDetail });
-    const card = view.container.querySelector('.cl-memory-change');
-    expect(card?.textContent).toContain('Memory updated');
-    expect(card?.querySelector('del')?.textContent).toBe('Monthly reports');
-    expect(card?.querySelector('ins')?.textContent).toBe('Weekly reports');
-    fireEvent.click(view.getByRole('button', { name: 'View change' }));
-    expect(onOpenToolDetail).toHaveBeenCalledWith(processed.toolGroups[0]);
+    const bridge = installFakeElectronAPI();
+    const memory = await bridge.api.memory.getProject('example');
+    bridge.api.memory.getProject.mockResolvedValue(
+      ok({
+        ...memory.data!,
+        topics: {
+          'feedback_reports.md':
+            '---\ndescription: Report cadence\ntype: feedback\n---\n\nWeekly reports',
+        },
+      })
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    function Session() {
+      const [group, setGroup] = useState<ToolGroup | null>(null);
+      return group ? (
+        <SessionDetailPanel
+          overlay={{ kind: 'tool', group }}
+          project={{ hash: 'example', realPath: '/work/example' }}
+          sessionId={null}
+          onClose={() => setGroup(null)}
+        />
+      ) : (
+        <MessageBubble processed={processed} detailsFilter="minimal" onOpenToolDetail={setGroup} />
+      );
+    }
+    try {
+      const view = render(
+        <StrictMode>
+          <QueryClientProvider client={client}>
+            <Session />
+          </QueryClientProvider>
+        </StrictMode>
+      );
+      const card = view.container.querySelector('.cl-memory-change');
+      expect(card?.textContent).toContain('Memory updated');
+      fireEvent.click(view.getByRole('button', { name: /reports.*View change/ }));
+      expect(await view.findByText('Report cadence')).toBeTruthy();
+      expect(view.container.querySelector('.cl-fview--memory')).toBeTruthy();
+      expect(view.getByText('feedback')).toBeTruthy();
+      expect(view.getByRole('button', { name: 'Source' })).toBeTruthy();
+      fireEvent.click(view.getByRole('button', { name: 'Diff' }));
+      expect(view.getByText('Monthly reports')).toBeTruthy();
+      expect(view.getByText('Weekly reports')).toBeTruthy();
+    } finally {
+      cleanup();
+      client.clear();
+      bridge.restore();
+    }
   });
 
   it('waits for success and groups confirmed topics without the memory index', () => {
@@ -140,7 +183,7 @@ describe('memory changes in the transcript', () => {
     const view = mount(assistant, { processed: confirmed });
     const card = view.container.querySelector('details.cl-memory-change');
     expect(card?.querySelector('summary')?.textContent).toBe('2 memories changed');
-    expect(card?.querySelectorAll('ins')).toHaveLength(2);
+    expect(view.getAllByRole('button', { name: /View change/, hidden: true })).toHaveLength(2);
     expect(card?.textContent).toContain('Memory saved');
   });
 });

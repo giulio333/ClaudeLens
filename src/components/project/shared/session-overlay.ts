@@ -27,6 +27,9 @@ export function overlayCrumb(overlay: SessionOverlay | null): OverlayCrumb | nul
   if (!overlay) return null;
   switch (overlay.kind) {
     case 'tool':
+      if (overlay.group.memoryChangePath) {
+        return { kind: 'memory', label: fileName(overlay.group.memoryChangePath) };
+      }
       return {
         icon: resolveToolIcon(
           overlay.group.use.name,

@@ -3,14 +3,15 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useLocalImage, useMemoryProject, useProjectFile } from '../../../hooks/useIPC';
 import Markdown from '../../Markdown';
 import { ImageFigure } from '../../ImageFigure';
+import { useRemoteOrigin } from '../../remote-origin';
 import { VaultLinksProvider } from '../../VaultLinks';
 import { PaperCode } from '../chat/ContextFileSheet';
 import { resolveLang } from '../chat/code-lang';
 import { fileName } from '../chat/file-view';
 import { fileExt, MEMORY_TYPE_TINT } from '../chat/utils';
 import type { MemoryType } from '../chat/utils';
-import { readFrontmatter } from './frontmatter';
-import type { DocProperty } from './frontmatter';
+import { matchesMemorySnapshot, readFrontmatter } from './frontmatter';
+import type { DocFrontmatter, DocProperty } from './frontmatter';
 import { homeRelativePath } from '../shared/projectName';
 import {
   fmtBytes,
@@ -23,6 +24,7 @@ import {
 } from './file-viewer';
 import type { FileMark } from './session-marks';
 import { FileKindIcon } from './FileKindIcon';
+import { BrainIcon } from '../shared/BrainIcon';
 import { PageButton, PageCopyButton, PageHead, ReadingSwitch } from '../shared/PageHead';
 
 const MARK_NOTE: Record<FileMark, string> = {
@@ -79,6 +81,7 @@ type Body = {
   facts?: string[];
   /** The text, for Copy — only a file shown as text has one. */
   text?: string;
+  copyLabel?: string;
   /** Present for markdown: which reading is on, and the way to change it. */
   reading?: { doc: boolean; set: (doc: boolean) => void };
 };
@@ -134,7 +137,7 @@ function useBody(root: string, rel: string, version: number): Body {
 
 /** A file shown as text: markdown as a document with its source a switch away
  *  (`reading` set), anything else as numbered source. The document opens on
- *  its frontmatter, read as properties; `memory` tints a topic's type. */
+ *  its frontmatter, read as properties; memory topics read as notes. */
 function textBody(
   text: string,
   rel: string,
@@ -146,9 +149,11 @@ function textBody(
   const switchable = reading ? { doc: reading[0], set: reading[1] } : undefined;
   if (switchable?.doc) {
     return {
-      content: (
+      content: memory ? (
+        <MemoryDocument text={text} path={rel} />
+      ) : (
         <article className="cl-fview-doc">
-          <Frontmatter text={text} rel={rel} memory={memory} />
+          <Frontmatter text={text} rel={rel} />
           <Markdown>{text}</Markdown>
         </article>
       ),
@@ -176,34 +181,94 @@ function textBody(
  * small mono, values in ink, a list as chips, a date as a date. A block that
  * is not readable YAML is shown as written. Source keeps it raw, always.
  */
-function Frontmatter({ text, rel, memory }: { text: string; rel: string; memory: boolean }) {
+function useFrontmatter(text: string, rel: string) {
   const stem = fileName(rel).replace(/\.[^.]+$/, '');
-  const fm = useMemo(() => readFrontmatter(text, stem), [text, stem]);
+  return useMemo(() => readFrontmatter(text, stem), [text, stem]);
+}
+
+function Frontmatter({ text, rel }: { text: string; rel: string }) {
+  const fm = useFrontmatter(text, rel);
   if (!fm) return null;
   return (
     <header className="cl-fview-fm">
       {fm.lead && <p className="cl-fview-fm-lead">{fm.lead}</p>}
-      {fm.raw !== undefined ? (
-        <pre className="cl-fview-fm-raw">{fm.raw}</pre>
-      ) : (
-        fm.properties.length > 0 && (
-          <dl className="cl-fview-fm-props">
-            {fm.properties.map(p => (
-              <div key={p.key} className="cl-fview-fm-row">
-                <dt>{p.key}</dt>
-                <dd>
-                  <PropertyValue property={p} memory={memory} />
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )
-      )}
+      <FrontmatterFields {...fm} />
     </header>
   );
 }
 
-function PropertyValue({ property: p, memory }: { property: DocProperty; memory: boolean }) {
+function FrontmatterFields({
+  raw,
+  properties,
+  labels,
+}: Pick<DocFrontmatter, 'raw' | 'properties'> & { labels?: ReadonlyMap<string, string> }) {
+  if (raw !== undefined) return <pre className="cl-fview-fm-raw">{raw}</pre>;
+  if (!properties.length) return null;
+  return (
+    <dl className="cl-fview-fm-props">
+      {properties.map(p => (
+        <div key={p.key} className="cl-fview-fm-row">
+          <dt>{labels?.get(p.key) ?? p.key}</dt>
+          <dd>
+            <PropertyValue property={p} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const MEMORY_PROPERTY_LABELS = new Map([
+  ['node_type', 'Node type'],
+  ['originSessionId', 'Origin session'],
+]);
+
+function MemoryDocument({ text, path }: { text: string; path: string }) {
+  const fm = useFrontmatter(text, path);
+  const type = fm?.properties.find(p => p.key === 'type');
+  const modified = fm?.properties.find(p => p.key === 'modified' && p.kind === 'date');
+  const details = fm?.properties.filter(p => p !== type && p !== modified) ?? [];
+  return (
+    <article className="cl-fview-doc cl-memory-doc">
+      {(type || modified) && (
+        <dl className="cl-memory-doc-facts">
+          {type && (
+            <div>
+              <dt className="sr-only">Type</dt>
+              <dd>
+                <PropertyValue property={type} memory />
+              </dd>
+            </div>
+          )}
+          {modified && (
+            <div>
+              <dt>Updated</dt>
+              <dd>
+                <PropertyValue property={modified} />
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {fm?.lead && <p className="cl-fview-fm-lead">{fm.lead}</p>}
+      <Markdown>{text}</Markdown>
+      {(fm?.raw !== undefined || details.length > 0) && (
+        <details className="cl-memory-doc-details">
+          <summary>Metadata</summary>
+          <FrontmatterFields raw={fm?.raw} properties={details} labels={MEMORY_PROPERTY_LABELS} />
+        </details>
+      )}
+    </article>
+  );
+}
+
+function PropertyValue({
+  property: p,
+  memory = false,
+}: {
+  property: DocProperty;
+  memory?: boolean;
+}) {
   if (Array.isArray(p.value)) {
     return (
       <span className="cl-fview-fm-chips">
@@ -280,7 +345,7 @@ export function FileViewer({
 /**
  * A memory topic on the same page as a project file. Its text comes from the
  * memory reader — the history folder is not a project root `files:readText`
- * may read — and the document reading leaves the frontmatter to Source.
+ * may read — or from a complete write recorded in the transcript.
  *
  * No `VaultLinksProvider`, as in the memory views: a topic's `[[links]]` name
  * other topics, not project files, and against the project they would all
@@ -289,25 +354,53 @@ export function FileViewer({
 export function MemoryFileViewer({
   path,
   projectHash,
+  projectRoot,
   fallback,
+  change,
   onClose,
 }: {
   path: string;
-  projectHash: string;
+  projectHash: string | null;
+  projectRoot?: string;
   /** Drawn instead of the page when the topic is not there to read. */
   fallback?: ReactNode;
+  change?: { snapshot?: string; diff?: ReactNode };
   onClose?: () => void;
 }) {
-  const source = memoryTopicSource(path, projectHash);
-  const memory = useMemoryProject(source?.hash ?? null);
+  const remote = useRemoteOrigin();
+  const source = memoryTopicSource(path, projectHash ?? '', projectRoot);
+  const snapshot = change?.snapshot;
+  const hash = remote ? null : source?.hash || null;
+  const memory = useMemoryProject(hash);
   const [asDocument, setAsDocument] = useState(true);
-  const text = source ? memoryTopicText(memory.data, path, source.level) : null;
-  const body: Body = memory.isPending
-    ? { content: <Note text="Loading…" /> }
-    : text === null
-      ? { content: <Note text="This memory is gone." /> }
-      : textBody(text, path, [asDocument, setAsDocument], true);
-  if (!memory.isPending && text === null && fallback) return <>{fallback}</>;
+  const current = source && hash ? memoryTopicText(memory.data, path, source.level) : null;
+  const showCurrent =
+    current !== null &&
+    (snapshot === undefined || (asDocument && matchesMemorySnapshot(current, snapshot)));
+  const text = showCurrent ? current : (snapshot ?? null);
+  const pending = hash !== null && memory.isPending;
+  if (!pending && text === null && fallback) return <>{fallback}</>;
+  const body: Body =
+    text !== null
+      ? textBody(text, path, [asDocument, setAsDocument], true)
+      : {
+          content: pending ? (
+            <Note text="Loading…" />
+          ) : (
+            (change?.diff ?? (
+              <Note text={change ? 'Memory content is unavailable.' : 'This memory is gone.'} />
+            ))
+          ),
+        };
+  if (snapshot !== undefined) {
+    body.text = snapshot;
+    body.copyLabel = 'Copy recorded source';
+  }
+  const memoryLabel = source?.level === 'project' ? 'project memory' : 'memory';
+  let note = memoryLabel;
+  if (!showCurrent && snapshot !== undefined) note = 'memory at this change';
+  else if (change && text !== null) note = `current ${memoryLabel}`;
+  else if (!pending && change?.diff) note = 'recorded change';
   const sep = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
   const dir = sep > 0 ? path.slice(0, sep) : path;
   return (
@@ -315,8 +408,10 @@ export function MemoryFileViewer({
       path={path}
       dir={dir}
       body={body}
-      note={source?.level === 'project' ? 'project memory' : 'memory'}
-      open={text !== null ? <OpenButton root={dir} rel={fileName(path)} /> : undefined}
+      memory
+      note={note}
+      diff={text !== null ? change?.diff : undefined}
+      open={showCurrent ? <OpenButton root={dir} rel={fileName(path)} /> : undefined}
       onClose={onClose}
     />
   );
@@ -332,6 +427,7 @@ export function MemoryPagePreview({ path, text }: { path: string; text: string }
       path={path}
       dir={sep > 0 ? path.slice(0, sep) : path}
       body={textBody(text, path, [asDocument, setAsDocument], true)}
+      memory
       note="memory"
     />
   );
@@ -343,23 +439,50 @@ function FilePage({
   path,
   dir,
   body,
+  memory,
   note,
+  diff,
   open,
   onClose,
 }: {
   path: string;
   dir: string;
   body: Body;
+  memory?: boolean;
   note?: string;
+  diff?: ReactNode;
   open?: ReactNode;
   onClose?: () => void;
 }) {
+  const [showDiff, setShowDiff] = useState(false);
+  const diffActive = !!diff && showDiff;
   const facts = [...(body.facts ?? []), ...(note ? [note] : [])];
   return (
-    <div className="cl-fview">
-      <FilePageHead path={path} dir={dir}>
-        {body.reading && <ReadingSwitch doc={body.reading.doc} onChange={body.reading.set} />}
-        {body.text !== undefined && <PageCopyButton text={body.text} />}
+    <div className={memory ? 'cl-fview cl-fview--memory' : 'cl-fview'}>
+      <FilePageHead
+        path={path}
+        dir={dir}
+        icon={
+          memory && (
+            <span className="cl-memory-icon">
+              <BrainIcon />
+            </span>
+          )
+        }
+      >
+        {body.reading && (
+          <ReadingSwitch
+            doc={body.reading.doc}
+            onChange={doc => {
+              setShowDiff(false);
+              body.reading?.set(doc);
+            }}
+            diff={diff ? { active: diffActive, onSelect: () => setShowDiff(true) } : undefined}
+          />
+        )}
+        {!diffActive && body.text !== undefined && (
+          <PageCopyButton text={body.text} label={body.copyLabel} />
+        )}
         {open}
         {onClose && (
           <>
@@ -372,8 +495,12 @@ function FilePage({
           </>
         )}
       </FilePageHead>
-      <div className="cl-fview-body">{body.content}</div>
-      {facts.length > 0 && <footer className="cl-fview-foot">{facts.join(' · ')}</footer>}
+      <div className="cl-fview-body">{diffActive ? diff : body.content}</div>
+      {diffActive ? (
+        <footer className="cl-fview-foot">recorded change</footer>
+      ) : (
+        facts.length > 0 && <footer className="cl-fview-foot">{facts.join(' · ')}</footer>
+      )}
     </div>
   );
 }
@@ -383,15 +510,17 @@ function FilePage({
 export function FilePageHead({
   path,
   dir,
+  icon,
   children,
 }: {
   path: string;
   dir: string;
+  icon?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <PageHead
-      icon={<FileKindIcon ext={fileExt(path)} />}
+      icon={icon || <FileKindIcon ext={fileExt(path)} />}
       name={fileName(path)}
       sub={homeRelativePath(dir)}
       subTitle={path}

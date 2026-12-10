@@ -3,7 +3,26 @@
 // page, so whatever this drops is not on screen at all.
 
 import { describe, expect, it } from 'vitest';
-import { readFrontmatter } from '../src/components/project/files/frontmatter';
+import {
+  matchesMemorySnapshot,
+  readFrontmatter,
+} from '../src/components/project/files/frontmatter';
+
+it('allows metadata added after a memory write while preserving its recorded content', () => {
+  const snapshot =
+    '---\nname: cadence\ndescription: Report cadence\nmetadata:\n  type: feedback\n---\n\nWeekly reports';
+  const saved =
+    '---\nname: cadence\ndescription: Report cadence\nmetadata:\n  node_type: memory\n  type: feedback\n  originSessionId: example\n  modified: 2026-09-08T15:53:19Z\n---\n\nWeekly reports\n';
+  expect(matchesMemorySnapshot(saved, snapshot)).toBe(true);
+  expect(matchesMemorySnapshot(saved.replace('Weekly', 'Daily'), snapshot)).toBe(false);
+  expect(matchesMemorySnapshot(saved.replace('Weekly reports', 'Weekly reports  '), snapshot)).toBe(
+    false
+  );
+  expect(
+    matchesMemorySnapshot(saved.replace('  node_type: memory', '  extra: follow-up'), snapshot)
+  ).toBe(false);
+  expect(matchesMemorySnapshot(saved.replace('feedback', 'project'), snapshot)).toBe(false);
+});
 
 const doc = (fm: string, body = '# Body\n') => `---\n${fm}\n---\n\n${body}`;
 

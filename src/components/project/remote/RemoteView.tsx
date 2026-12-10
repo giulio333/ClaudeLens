@@ -22,6 +22,7 @@ import { CloseOverlayButton } from '../shared/CloseOverlayButton';
 import { BetaTag } from '../shared/BetaTag';
 import { ToolDetailPanel } from '../chat/ToolDetailPanel';
 import { FileChangePage } from '../chat/FileChangesStrip';
+import { fileName } from '../chat/file-view';
 import type { ToolGroup } from '../chat/utils';
 import { MissionRail } from '../terminal/MissionRail';
 import type { FileChange } from '../terminal/mission-feed';
@@ -652,7 +653,10 @@ function RemoteSessionView({
 type Overlay = { kind: 'tool'; group: ToolGroup } | { kind: 'change'; change: FileChange } | null;
 
 function overlayLabel(overlay: NonNullable<Overlay>): string {
-  return overlay.kind === 'tool' ? overlay.group.use.name.toUpperCase() : overlay.change.name;
+  if (overlay.kind === 'change') return overlay.change.name;
+  return overlay.group.memoryChangePath
+    ? `Memory · ${fileName(overlay.group.memoryChangePath)}`
+    : overlay.group.use.name.toUpperCase();
 }
 
 const RAIL_DEFAULT = 432;

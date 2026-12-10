@@ -42,7 +42,15 @@ export function SessionDetailPanel({
 }) {
   switch (overlay.kind) {
     case 'tool':
-      return <ToolDetailPanel group={overlay.group} onBack={onClose} chromeless />;
+      return (
+        <ToolDetailPanel
+          group={overlay.group}
+          onBack={onClose}
+          projectHash={project.hash}
+          projectRoot={project.realPath}
+          chromeless
+        />
+      );
     case 'change':
       return (
         <FileChangePage
@@ -97,6 +105,7 @@ export function SessionDetailPanel({
           key={overlay.path}
           path={overlay.path}
           projectHash={project.hash}
+          projectRoot={project.realPath}
           fallback={
             overlay.fallback && (
               <ToolDetailPanel group={overlay.fallback} onBack={onClose} chromeless />
@@ -108,6 +117,7 @@ export function SessionDetailPanel({
       return overlay.agent.agentId && sessionId ? (
         <SubagentTranscriptPanel
           hash={project.hash}
+          projectRoot={project.realPath}
           sessionFilename={`${sessionId}.jsonl`}
           agentId={overlay.agent.agentId}
           subagentType={overlay.agent.subagentType}

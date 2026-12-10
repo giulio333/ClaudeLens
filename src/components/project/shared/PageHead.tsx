@@ -103,30 +103,37 @@ export function PageCopyButton({ text, label = 'Copy content' }: { text: string;
   );
 }
 
-/** Markdown's two readings, as the segmented switch Terminal / Lens uses. */
+/** Markdown's readings, as the segmented switch Terminal / Lens uses. */
 export function ReadingSwitch({
   doc,
   onChange,
+  diff,
 }: {
   doc: boolean;
   onChange: (doc: boolean) => void;
+  diff?: { active: boolean; onSelect: () => void };
 }) {
   return (
     <div className="cl-fview-seg" role="group" aria-label="Reading">
-      <button type="button" aria-pressed={doc} onClick={() => onChange(true)}>
+      <button type="button" aria-pressed={!diff?.active && doc} onClick={() => onChange(true)}>
         <svg {...glyph} width={13} height={13}>
           <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" />
           <circle cx="12" cy="12" r="2.6" />
         </svg>
         Preview
       </button>
-      <button type="button" aria-pressed={!doc} onClick={() => onChange(false)}>
+      <button type="button" aria-pressed={!diff?.active && !doc} onClick={() => onChange(false)}>
         <svg {...glyph} width={13} height={13}>
           <path d="M8.5 7 3.5 12l5 5" />
           <path d="M15.5 7l5 5-5 5" />
         </svg>
         Source
       </button>
+      {diff && (
+        <button type="button" aria-pressed={diff.active} onClick={diff.onSelect}>
+          Diff
+        </button>
+      )}
     </div>
   );
 }

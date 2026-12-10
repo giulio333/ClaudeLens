@@ -10,6 +10,7 @@ import { QueryError } from '../../QueryError';
  *  work reads exactly like a session of its own. */
 export function SubagentTranscriptPanel({
   hash,
+  projectRoot,
   sessionFilename,
   agentId,
   subagentType,
@@ -19,6 +20,7 @@ export function SubagentTranscriptPanel({
   chromeless,
 }: {
   hash: string;
+  projectRoot: string;
   sessionFilename: string;
   agentId: string;
   subagentType: string;
@@ -41,7 +43,14 @@ export function SubagentTranscriptPanel({
   const processed = useMemo(() => (messages ? buildProcessedMessages(messages) : []), [messages]);
 
   if (selectedTool) {
-    return <ToolDetailPanel group={selectedTool} onBack={() => setSelectedTool(null)} />;
+    return (
+      <ToolDetailPanel
+        group={selectedTool}
+        onBack={() => setSelectedTool(null)}
+        projectHash={hash}
+        projectRoot={projectRoot}
+      />
+    );
   }
 
   return (

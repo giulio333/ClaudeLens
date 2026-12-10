@@ -310,7 +310,7 @@ export function LiveChatView({
           right={
             overlay ? (
               <>
-                {overlay.kind === 'tool' && (
+                {overlay.kind === 'tool' && crumb?.kind === 'tool' && (
                   <span
                     className={`cl-tool-status ${toolRunStatus(overlay.group.result, overlay.group.use.name).tone}`}
                   >

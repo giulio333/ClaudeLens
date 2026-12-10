@@ -9,13 +9,15 @@ import {
   SKILL_TOOL,
   EXIT_PLAN_TOOL,
   toolRunStatus,
+  toolFilePath,
   touchedFiles,
 } from './utils';
 import { PathChip, SectionLabel, CodeBlock, UrlChip } from './atoms';
 import { CommandBlock, CommandOutput, CommandSheet, TerminalPage } from './CommandBlock';
 import { FileSheet, FileToolPage } from './FileWindow';
-import { FileChangePage } from './FileChangesStrip';
-import { hasFileWindow } from './file-view';
+import { FileChangeDiffs, FileChangePage } from './FileChangesStrip';
+import { changeRows, hasFileWindow } from './file-view';
+import { MemoryFileViewer } from '../files/FileViewer';
 import { ownsToolBody, ownsOutputHead, isShellOutput } from './shell';
 import {
   parseHttpFailure,
@@ -882,18 +884,75 @@ export function ToolOutput({ name, result }: { name: string; result: ToolGroup['
   return <CodeBlock code={raw} />;
 }
 
+function MemoryChangeDetail({
+  group,
+  path,
+  projectHash,
+  projectRoot,
+  onClose,
+}: {
+  group: ToolGroup;
+  path: string;
+  projectHash: string | null;
+  projectRoot?: string;
+  onClose?: () => void;
+}) {
+  const { name, input } = group.use;
+  const snapshot =
+    name === 'Write' && typeof input.content === 'string' && toolFilePath(name, input) === path
+      ? input.content
+      : undefined;
+  const file = touchedFiles([group]).find(file => file.path === path);
+  const hasDiff =
+    (name !== 'Write' || !!group.result?.patch?.length) &&
+    file?.sources.some(source => changeRows(source)?.some(row => row.kind !== 'ctx'));
+  return (
+    <MemoryFileViewer
+      key={path}
+      path={path}
+      projectHash={projectHash}
+      projectRoot={projectRoot}
+      onClose={onClose}
+      change={{
+        snapshot,
+        diff:
+          hasDiff && file ? (
+            <div className="cl-fview-code">
+              <FileChangeDiffs file={file} clamp={false} />
+            </div>
+          ) : undefined,
+      }}
+    />
+  );
+}
+
 export function ToolDetailPanel({
   group,
   onBack,
   chromeless,
+  projectHash = null,
+  projectRoot,
 }: {
   group: ToolGroup;
   onBack: () => void;
+  projectHash?: string | null;
+  projectRoot?: string;
   /** Mounted inside a frame whose own top bar carries the tool's crumb and the
    *  way back (`TerminalMissionControl`, `ChatView`): the panel then draws no
    *  breadcrumb of its own, which is what put two "Back" one under the other. */
   chromeless?: boolean;
 }) {
+  if (group.memoryChangePath) {
+    return (
+      <MemoryChangeDetail
+        group={group}
+        path={group.memoryChangePath}
+        projectHash={projectHash}
+        projectRoot={projectRoot}
+        onClose={chromeless ? undefined : onBack}
+      />
+    );
+  }
   const { use, result } = group;
   const icon = resolveToolIcon(use.name, use.input as Record<string, unknown>);
   const isMemory = isMemoryFile(use.input as Record<string, unknown>);

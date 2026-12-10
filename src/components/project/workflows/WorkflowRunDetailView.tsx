@@ -71,6 +71,7 @@ export function WorkflowRunDetailView({
       >
         <SubagentTranscriptPanel
           hash={project.hash}
+          projectRoot={project.realPath}
           sessionFilename={`${run?.sessionId ?? sessionId}.jsonl`}
           agentId={transcriptAgent.agentId}
           subagentType="workflow-subagent"

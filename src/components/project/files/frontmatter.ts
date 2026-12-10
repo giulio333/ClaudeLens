@@ -1,4 +1,4 @@
-import { load } from 'js-yaml';
+import { dump, load } from 'js-yaml';
 
 /** One field of a document's frontmatter, as the Files page shows it. */
 export type DocProperty = {
@@ -17,6 +17,43 @@ export type DocFrontmatter = {
 };
 
 const FENCE = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+
+/** Claude Code can enrich a written topic's frontmatter after recording the
+ *  Write. Use the richer file only when it preserves the recorded document. */
+export function matchesMemorySnapshot(current: string, snapshot: string): boolean {
+  if (current === snapshot) return true;
+  const body = (text: string) =>
+    text
+      .replace(FENCE, '')
+      .replace(/\r\n/g, '\n')
+      .replace(/^(?:[ \t]*\n)+/, '')
+      .replace(/\n+$/, '');
+  if (body(current) !== body(snapshot)) return false;
+  try {
+    const written = load(snapshot.match(FENCE)?.[1] ?? '');
+    const saved = load(current.match(FENCE)?.[1] ?? '');
+    if (isMapping(written) && isMapping(saved) && isMapping(saved.metadata)) {
+      const metadata = { ...saved.metadata };
+      for (const key of ['node_type', 'originSessionId', 'modified']) {
+        if (!isMapping(written.metadata) || !(key in written.metadata)) delete metadata[key];
+      }
+      if (isMapping(written.metadata) || Object.keys(metadata).length > 0) {
+        saved.metadata = metadata;
+      } else {
+        delete saved.metadata;
+      }
+    }
+    return dump(saved, { sortKeys: true }) === dump(written, { sortKeys: true });
+  } catch {
+    return false;
+  }
+}
+
+function isMapping(value: unknown): value is Record<string, unknown> {
+  return (
+    value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)
+  );
+}
 
 /**
  * The frontmatter of a markdown file, made readable: `description` becomes the

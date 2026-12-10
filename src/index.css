@@ -7045,79 +7045,83 @@ button.cl-pill-model[data-on] {
   min-width: 0;
 }
 .cl-memory-change {
-  width: fit-content;
-  max-width: min(100%, 34rem);
+  width: min(100%, 25rem);
   min-width: 0;
   margin-block: 4px;
   border: 1px solid var(--cl-line);
-  border-inline-start: 2px solid var(--cl-accent);
-  border-radius: 8px;
-  background: var(--cl-paper-2);
+  border-radius: 10px;
+  background: var(--cl-paper);
+  overflow: clip;
 }
-.cl-memory-change summary,
-.cl-memory-change-entry {
-  padding: 8px 12px;
+.cl-memory-change :is(summary, .cl-memory-change-entry) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  color: var(--cl-ink);
+  text-align: start;
+  cursor: pointer;
 }
 .cl-memory-change summary {
-  color: var(--cl-ink-2);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
+  list-style: none;
+}
+.cl-memory-change summary::-webkit-details-marker {
+  display: none;
 }
 .cl-memory-change[open] .cl-memory-change-entry {
   border-top: 1px solid var(--cl-line);
 }
-.cl-memory-change-heading,
-.cl-memory-change-preview {
-  display: flex;
-  align-items: baseline;
-  gap: 6px 10px;
-  min-width: 0;
-  font-size: 12px;
+.cl-memory-change[open] summary > .cl-memory-change-chevron {
+  rotate: 90deg;
 }
-.cl-memory-change-heading {
-  flex-wrap: wrap;
-  color: var(--cl-ink-2);
+.cl-memory-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  color: white;
+  background: var(--cl-memory);
 }
-.cl-memory-change-heading strong {
-  min-width: 0;
+.cl-memory-change-copy {
+  display: grid;
+  gap: 2px;
+}
+.cl-memory-change strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
-.cl-memory-change-label {
-  color: var(--cl-ink-3);
-  font: 600 10px/1.4 var(--font-mono);
-}
-.cl-memory-change-preview {
-  margin-top: 5px;
+.cl-memory-change-label,
+.cl-memory-change-action,
+.cl-memory-change-chevron {
   color: var(--cl-ink-3);
 }
-.cl-memory-change-preview del,
-.cl-memory-change-preview ins {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cl-memory-change-preview ins {
-  padding-inline: 3px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--cl-accent) 13%, transparent);
-  color: var(--cl-ink-2);
-  text-decoration: none;
-}
-.cl-memory-change-entry button {
-  margin-top: 4px;
-  color: var(--cl-ink-3);
+.cl-memory-change-label,
+.cl-memory-change-action {
   font-size: 11px;
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
-.cl-memory-change-entry button:hover {
-  color: var(--cl-ink);
+.cl-memory-change-action {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.cl-memory-change-chevron {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.cl-memory-change :is(summary, button):hover {
+  background: var(--cl-glass-hover-bg);
 }
 .cl-memory-change :is(summary, button):focus-visible {
   outline: 2px solid var(--cl-accent);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .cl-message-text {
   margin: 0;
@@ -23586,6 +23590,86 @@ select.cl-opt-input {
 }
 .cl-fview-doc .prose-lens {
   font-size: 15px;
+}
+.cl-fview--memory > .cl-fview-head {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-inline: clamp(14px, 4%, 26px);
+}
+.cl-fview--memory .cl-fview-ident {
+  flex-basis: 13rem;
+}
+.cl-fview--memory .cl-fview-dir {
+  padding-inline-start: 34px;
+}
+.cl-fview--memory .cl-fview-controls {
+  flex-wrap: wrap;
+}
+.cl-memory-doc {
+  max-width: 48rem;
+  padding: clamp(24px, 5%, 44px) clamp(18px, 5%, 40px) 48px;
+}
+.cl-memory-doc-facts,
+.cl-memory-doc-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.cl-memory-doc-facts {
+  gap: 6px 16px;
+  margin: 0 0 14px;
+  color: var(--cl-ink-3);
+  font-size: 12px;
+}
+.cl-memory-doc-facts > div {
+  gap: 5px;
+}
+.cl-memory-doc-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cl-memory-doc .cl-fview-fm-lead {
+  margin-block-end: 20px;
+  color: var(--cl-ink);
+  font-size: 20px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+.cl-memory-doc .prose-lens > :first-child {
+  margin-block-start: 0;
+}
+.cl-memory-doc-details {
+  margin-block-start: 24px;
+  border-top: 1px solid var(--cl-line-soft);
+}
+.cl-memory-doc-details summary {
+  padding: 10px 0;
+  color: var(--cl-ink-3);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cl-memory-doc-details summary:hover {
+  color: var(--cl-ink);
+}
+.cl-memory-doc-details summary:focus-visible {
+  outline: 2px solid var(--cl-accent);
+  outline-offset: 2px;
+}
+.cl-memory-doc-details .cl-fview-fm-props,
+.cl-memory-doc-details .cl-fview-fm-raw {
+  padding-block-start: 0;
+  border: 0;
+}
+.cl-memory-doc-details .cl-fview-fm-row {
+  grid-template-columns: min(34%, 8rem) minmax(0, 1fr);
+  gap: 12px;
+}
+.cl-memory-doc-details .cl-fview-fm-row dt {
+  font: 500 12px/1.5 var(--font-sans);
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
 }
 /* The frontmatter, read as the document's properties: the description as a
    lead in the prose's voice, then the fields between two hairlines — keys in

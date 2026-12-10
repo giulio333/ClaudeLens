@@ -1006,7 +1006,7 @@ export function TerminalMissionControl({
               <span className="truncate">{overlayCrumb.label}</span>
             </span>
           )}
-          {overlay?.kind === 'tool' && (
+          {overlay?.kind === 'tool' && overlayCrumb?.kind === 'tool' && (
             <span
               className={`cl-tool-status ${toolRunStatus(overlay.group.result, overlay.group.use.name).tone}`}
             >

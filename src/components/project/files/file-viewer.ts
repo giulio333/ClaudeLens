@@ -1,4 +1,4 @@
-import { fileName, isMarkdownPath, splitLines } from '../chat/file-view';
+import { isMarkdownPath, splitLines } from '../chat/file-view';
 import { memoryScopeOf } from '../chat/utils';
 import type { MemoryData } from '../../../types';
 
@@ -74,18 +74,26 @@ export function fmtBytes(n: number): string {
  *  folder is not a project root. */
 export function memoryTopicSource(
   path: string,
-  projectHash: string
+  projectHash: string,
+  projectRoot?: string
 ): { hash: string; level: 'user' | 'project' } | null {
+  const normalized = path.replace(/\\/g, '/');
+  if (normalized.split('/').includes('..')) return null;
   const scope = memoryScopeOf(path);
-  if (scope === 'project') return { hash: projectHash, level: 'project' };
+  if (scope === 'project') {
+    const root = projectRoot?.replace(/\\/g, '/').replace(/\/+$/, '');
+    return root && normalized.startsWith(`${root}/.claude/memory/`)
+      ? { hash: projectHash, level: 'project' }
+      : null;
+  }
   if (scope !== 'user') return null;
-  const hash = path.replace(/\\/g, '/').match(/\/\.claude\/projects\/([^/]+)\/memory\//)?.[1];
+  const hash = normalized.match(/\/\.claude\/projects\/([^/]+)\/memory\//)?.[1];
   return hash ? { hash, level: 'user' } : null;
 }
 
 /** The topic's text as the memory reader has it now, or null when it is not
- *  there (deleted, or never read). Its map is keyed by the filename, which is
- *  a bare name for a flat topic and can be a path for one the index points at. */
+ *  there (deleted, or never read). Match the full path or the index's path
+ *  relative to the memory directory so nested topics can share a filename. */
 export function memoryTopicText(
   data: MemoryData | undefined,
   path: string,
@@ -93,8 +101,13 @@ export function memoryTopicText(
 ): string | null {
   const topics = level === 'user' ? data?.topics : data?.projectLevelTopics;
   if (!topics) return null;
-  const name = fileName(path);
-  if (name in topics) return topics[name];
-  const key = Object.keys(topics).find(k => k === path || fileName(k) === name);
+  const normalized = path.replace(/\\/g, '/');
+  const marker =
+    level === 'user' ? /\/\.claude\/projects\/[^/]+\/memory\// : /\/\.claude\/memory\//;
+  const relative = normalized.split(marker)[1];
+  const key = Object.keys(topics).find(k => {
+    const full = k.replace(/\\/g, '/');
+    return full === normalized || full.replace(/^\.\//, '') === relative;
+  });
   return key === undefined ? null : topics[key];
 }
