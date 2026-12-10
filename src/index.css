@@ -6321,7 +6321,8 @@ button.cl-pill-model[data-on] {
 /* A message typed while Claude was working, absorbed into the running turn:
    same neutral header pill as the hidden-tools badge, without the dot — it
    states a provenance, not a count. */
-.cl-turn-queued-badge {
+.cl-turn-queued-badge,
+.cl-turn-interrupted-badge {
   display: inline-flex;
   align-items: center;
   font: 500 10px/1 var(--font-mono);

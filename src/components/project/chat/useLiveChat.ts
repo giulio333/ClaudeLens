@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChatMessage,
   ChatTurnSummary,
+  ChatContextUsage,
   PermissionDecision,
   PermissionRequest,
   ToolActivity,
@@ -62,6 +63,7 @@ export function useLiveChat(
   const [streaming, setStreaming] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   // Running cost/token/model summary from the SDK's `result` (session cumulative).
+  const [contextUsage, setContextUsage] = useState<ChatContextUsage | null>(null);
   const [summary, setSummary] = useState<ChatTurnSummary | null>(null);
   // Tool-approval requests forwarded from the SDK's canUseTool, oldest first.
   // A queue, not a single slot: parallel tools can fire several canUseTool
@@ -156,8 +158,14 @@ export function useLiveChat(
         if (req.sessionId && !isMine(req.sessionId)) return;
         setPermQueue(prev => [...prev, req]);
       }),
+      api.onChatContextUsage(ev => {
+        if (isMine(ev.sessionId)) setContextUsage(ev.usage);
+      }),
       api.onChatDone(ev => {
         if (!isMine(ev.sessionId)) return;
+        const pending = pendingRef.current;
+        const consumed = ev.summary?.userMessageUuids;
+        if (pending && consumed && !consumed.includes(pending.uuid)) return;
         if (ev.summary) setSummary(ev.summary);
         commitTurn();
         setStreaming(false);
@@ -330,6 +338,7 @@ export function useLiveChat(
     liveTool,
     streaming,
     errorText,
+    contextUsage,
     summary,
     permRequest: permQueue[0] ?? null,
     permPendingCount: Math.max(0, permQueue.length - 1),

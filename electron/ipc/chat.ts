@@ -140,6 +140,11 @@ function launchSession(event: Electron.IpcMainInvokeEvent, params: ChatSessionPa
       denyAllPending('The turn ended with an error.');
     },
     onTurnEnd: summary => send('sessions:chatDone', { sessionId: session.sessionId, summary }),
+    onContextUsage: usage => {
+      if (currentChatSession === session) {
+        send('sessions:chatContextUsage', { sessionId: session.sessionId, usage });
+      }
+    },
     onClosed: () => {
       // A deliberate teardown (endChat, supersede) clears or replaces the live
       // pointer before this fires. Reaching here with the pointer still intact

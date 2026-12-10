@@ -27,6 +27,8 @@ export type ContextState = {
   model?: string;
 };
 
+export type ContextReading = ContextState | Pick<ContextState, 'used' | 'max' | 'pct' | 'model'>;
+
 /** CONTEXT occupancy from the latest assistant turn's prompt usage. */
 export function deriveContext(
   messages: ChatMessage[] | undefined,

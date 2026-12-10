@@ -10,6 +10,7 @@
 // These tests drive the hook the way the main process does: by emitting stream
 // events on a fake bridge. No Electron, no SDK, no `~/.claude` on disk.
 
+import { summarizeResult } from '../electron/modules/chat-stream';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { useLiveChat } from '../src/components/project/chat/useLiveChat';
@@ -103,6 +104,18 @@ describe('useLiveChat — stream envelopes', () => {
     expect(result.current.streaming).toBe(false);
   });
 
+  it('shows context usage only for the current SDK session', async () => {
+    const { result } = await renderWithTurnInFlight();
+    const usage = { usedTokens: 30000, windowTokens: 200000 };
+    act(() => bridge.channels.chatContextUsage.emit({ sessionId: OTHER, usage }));
+    expect(result.current.contextUsage).toBeNull();
+
+    act(() => bridge.channels.chatContextUsage.emit({ sessionId: SESSION, usage }));
+    expect(result.current.contextUsage).toEqual(usage);
+    act(() => bridge.channels.chatContextUsage.emit({ sessionId: SESSION, usage: null }));
+    expect(result.current.contextUsage).toBeNull();
+  });
+
   it('drops a permission request from a foreign session but shows an untagged one', async () => {
     const { result } = await renderWithTurnInFlight();
 
@@ -117,6 +130,27 @@ describe('useLiveChat — stream envelopes', () => {
 });
 
 describe('useLiveChat — turn lifecycle', () => {
+  it('leaves the pending prompt alone until a result names its UUID', async () => {
+    const { result } = await renderWithTurnInFlight();
+    const uuid = result.current.displayMessages[0].uuid;
+    act(() =>
+      bridge.channels.chatDone.emit({
+        sessionId: SESSION,
+        summary: summarizeResult({ user_message_uuid: 'older' }),
+      })
+    );
+    expect(result.current.streaming).toBe(true);
+
+    act(() =>
+      bridge.channels.chatDone.emit({
+        sessionId: SESSION,
+        summary: summarizeResult({ user_message_uuids: [uuid, 'merged'] }),
+      })
+    );
+    expect(result.current.streaming).toBe(false);
+    expect(result.current.displayMessages.map(message => message.uuid)).toEqual([uuid]);
+  });
+
   it('sends each prompt under the uuid its bubble carries, so the transcript row matches it', async () => {
     // The SDK writes a supplied `SDKUserMessage.uuid` as the row's id. The
     // bubble keeps its uuid when the turn commits, so a highlight made on the

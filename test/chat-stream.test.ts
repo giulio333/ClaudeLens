@@ -2,6 +2,7 @@ import {
   noteMessage,
   compactBoundaryNote,
   summarizeResult,
+  summarizeContextUsage,
   isPromptEcho,
   isSubagentTraffic,
   userTurn,
@@ -44,6 +45,31 @@ describe('compactBoundaryNote', () => {
 });
 
 describe('summarizeResult', () => {
+  it('keeps the most recent pricing basis per model with recorded costs', () => {
+    const summary = summarizeResult({
+      modelUsage: {
+        legacy: { costUSD: 0.1 },
+        configured: { costUSD: 0.2, costBasis: 'managed' },
+        unmatched: { costUSD: 0.3, costBasis: 'unknown' },
+        invalid: { costUSD: '1', costBasis: 'list' },
+      },
+    });
+    expect(summary.pricingByModel).toEqual([
+      { model: 'legacy', basis: 'list' },
+      { model: 'configured', basis: 'managed' },
+      { model: 'unmatched', basis: 'unknown' },
+    ]);
+  });
+
+  it('keeps the UUIDs of every user message consumed by the turn', () => {
+    expect(
+      summarizeResult({ user_message_uuid: 'second', user_message_uuids: ['first', 'second'] })
+        .userMessageUuids
+    ).toEqual(['first', 'second']);
+    expect(summarizeResult({ user_message_uuid: 'only' }).userMessageUuids).toEqual(['only']);
+    expect(summarizeResult({ user_message_uuids: [false, ''] }).userMessageUuids).toBeUndefined();
+  });
+
   it('maps a full SDK result message', () => {
     expect(
       summarizeResult({
@@ -83,6 +109,28 @@ describe('summarizeResult', () => {
     expect(summarizeResult(undefined)).toEqual(zero);
     // A field with the wrong runtime type must not leak through.
     expect(summarizeResult({ total_cost_usd: '0.42', usage: { input_tokens: '9' } })).toEqual(zero);
+  });
+});
+
+it('keeps the partial text and interruption flag of an aborted assistant frame', () => {
+  const message = streamedChatMessage({
+    type: 'assistant',
+    uuid: 'partial',
+    aborted: true,
+    message: { content: [{ type: 'text', text: 'Partial response' }] },
+  });
+  expect(message).toMatchObject({
+    aborted: true,
+    content: [{ type: 'text', text: 'Partial response' }],
+  });
+});
+
+describe('summarizeContextUsage', () => {
+  it('uses the SDK compaction window and preserves over-limit usage', () => {
+    const usage = { totalTokens: 410000, rawMaxTokens: 400000, maxTokens: 1000000 };
+    expect(summarizeContextUsage(usage)).toEqual({ usedTokens: 410000, windowTokens: 400000 });
+    expect(summarizeContextUsage({ totalTokens: 0, rawMaxTokens: 0 })).toBeNull();
+    expect(summarizeContextUsage({ totalTokens: NaN, rawMaxTokens: 200000 })).toBeNull();
   });
 });
 

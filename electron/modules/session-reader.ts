@@ -398,19 +398,19 @@ export function parseChatSessionText(raw: string, options: ReadChatOptions = {})
       const role = msg.role as 'user' | 'assistant';
       if (role !== 'user' && role !== 'assistant') continue;
 
+      const aborted = role === 'assistant' && json.isAbortedMidStream === true;
       const rawContent = msg.content;
       let blocks: ChatContentBlock[] = [];
 
       if (typeof rawContent === 'string') {
         blocks = parseStringContent(rawContent, role);
-        if (blocks.length === 0) continue;
       } else if (Array.isArray(rawContent)) {
         const startId = advisorStartId(rawContent);
         if (startId) advisorStartedAt.set(startId, String(json.timestamp ?? ''));
         blocks = parseContentArray(rawContent, soleAdvisorSpend(msg));
       }
 
-      if (blocks.length === 0) continue;
+      if (blocks.length === 0 && !aborted) continue;
       // Salta il placeholder "No response requested." dei comandi locali.
       if (role === 'assistant' && isPlaceholderNote(blocks)) continue;
 
@@ -432,6 +432,7 @@ export function parseChatSessionText(raw: string, options: ReadChatOptions = {})
         // (`transcript-extras`), and the live stream gets it as `tool_use_result`.
         content: withToolUseResult(blocks, json.toolUseResult),
         usage: parseUsage(msg),
+        ...(aborted && { aborted: true }),
         // Row-level, not `message`-level: free here, recovered by a second pass
         // on the SDK path (see `transcript-extras`).
         effort: rowEffort(json),
@@ -465,6 +466,7 @@ export type SdkSessionMessage = {
   message?: unknown;
   timestamp?: string;
   is_meta?: boolean;
+  aborted?: true;
 };
 
 // Mapping di un singolo SDK message → ChatMessage, riusando lo stesso parsing dei
@@ -476,11 +478,12 @@ export function mapSdkMessageToChat(m: SdkSessionMessage): ChatMessage | null {
   const msg = m.message as Record<string, unknown> | undefined;
   if (!msg) return null;
 
+  const aborted = m.type === 'assistant' && m.aborted === true;
   const rawContent = msg.content;
   let blocks: ChatContentBlock[] = [];
   if (typeof rawContent === 'string') blocks = parseStringContent(rawContent, m.type);
   else if (Array.isArray(rawContent)) blocks = parseContentArray(rawContent, soleAdvisorSpend(msg));
-  if (blocks.length === 0) return null;
+  if (blocks.length === 0 && !aborted) return null;
   // Drop the local-command placeholder (see isPlaceholderNote). The live output
   // streamed for the same turn is a distinct, real message and is kept.
   if (m.type === 'assistant' && isPlaceholderNote(blocks)) return null;
@@ -497,6 +500,7 @@ export function mapSdkMessageToChat(m: SdkSessionMessage): ChatMessage | null {
     model: msg.model as string | undefined,
     content: blocks,
     usage: parseUsage(msg),
+    ...(aborted && { aborted: true }),
   };
 }
 
@@ -690,13 +694,25 @@ const chatCache = new StampCache<ChatMessage[]>(4);
  */
 function withRowsTheSdkChainMissed(messages: ChatMessage[], raw: string): ChatMessage[] {
   const seen = new Set(messages.map(m => m.uuid).filter(Boolean));
-  const missed = parseChatSessionText(raw).filter(m => m.uuid && !seen.has(m.uuid));
-  if (missed.length === 0) return messages;
+  const missed: ChatMessage[] = [];
+  const interrupted = new Set<string>();
+  for (const row of parseChatSessionText(raw)) {
+    if (!row.uuid) continue;
+    if (!seen.has(row.uuid)) missed.push(row);
+    else if (row.aborted) interrupted.add(row.uuid);
+  }
+  // The SDK's history API returns the inner message, without the row's interrupt flag.
+  const restored = interrupted.size
+    ? messages.map<ChatMessage>(msg =>
+        msg.role === 'assistant' && interrupted.has(msg.uuid) ? { ...msg, aborted: true } : msg
+      )
+    : messages;
+  if (missed.length === 0) return restored;
 
   // Entrambe le liste sono già in ordine cronologico: un merge lineare basta.
   const merged: ChatMessage[] = [];
   let next = 0;
-  for (const msg of messages) {
+  for (const msg of restored) {
     while (next < missed.length && missed[next].timestamp <= msg.timestamp) {
       merged.push(missed[next++]);
     }

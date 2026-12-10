@@ -238,6 +238,8 @@ export interface ChatMessage {
   model?: string;
   content: ChatContentBlock[];
   usage?: MessageUsage;
+  /** The assistant response ended before the stream completed. */
+  aborted?: true;
   /** Typed while a turn was already running, and absorbed into it. Claude Code
    *  keeps such a message ONLY in the transcript's `queue-operation` rows, so it
    *  reaches the renderer through `transcript-extras`, not through the SDK read
@@ -295,6 +297,8 @@ export interface ToolActivity {
   elapsedSeconds: number | null;
 }
 
+export type ChatCostBasis = 'list' | 'managed' | 'unknown';
+
 /** End-of-turn metadata for the in-app SDK chat, derived from the SDK's
  *  `result` message (NOT from disk) and carried on `sessions:chatDone`. Cost
  *  and token counts are cumulative for the session (the SDK reports session
@@ -308,6 +312,20 @@ export interface ChatTurnSummary {
   numTurns: number;
   /** Models used so far (the keys of the SDK's `modelUsage`). */
   models: string[];
+  userMessageUuids?: string[];
+  /** The basis of the most recently priced request for each model. */
+  pricingByModel?: { model: string; basis: ChatCostBasis }[];
+}
+
+export interface ChatContextUsage {
+  usedTokens: number;
+  windowTokens: number;
+  model?: string;
+}
+
+export interface ChatContextUsageEvent {
+  sessionId: string;
+  usage: ChatContextUsage | null;
 }
 
 // ─── Stream event envelopes (`sessions:chat*` channels) ──────────────────────

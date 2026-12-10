@@ -10,7 +10,14 @@ import {
   usePlugins,
   useProjectAgents,
 } from '../../../hooks/useIPC';
-import type { Agent, ChatMessage, SessionSummary, Skill } from '../../../hooks/useIPC';
+import type {
+  Agent,
+  ChatContextUsage,
+  ChatMessage,
+  ChatTurnSummary,
+  SessionSummary,
+  Skill,
+} from '../../../hooks/useIPC';
 import { trackEvent } from '../../../lib/telemetry';
 import {
   buildProcessedMessages,
@@ -74,6 +81,8 @@ export function TranscriptBody({
   scrollKey,
   sessionId,
   summary,
+  sdkContextUsage,
+  sdkSummary,
   remote,
   hidden = false,
   onOpenTool,
@@ -103,6 +112,8 @@ export function TranscriptBody({
   /** The session row: the pill's spend and the export document. Null (a new SDK
    *  chat has none yet) prints `—` and leaves export off. */
   summary: SessionSummary | null;
+  sdkContextUsage?: ChatContextUsage | null;
+  sdkSummary?: ChatTurnSummary | null;
   /** A session read from another machine (#294): nothing about the project is
    *  read locally, and nothing is exported or highlighted. */
   remote?: RemoteTranscript;
@@ -154,7 +165,11 @@ export function TranscriptBody({
     typeof effectiveConfig?.effective?.model === 'string'
       ? (effectiveConfig.effective.model as string)
       : undefined;
-  const ctx = useMemo(() => deriveContext(messages, rawModel), [messages, rawModel]);
+  const ctx = useMemo(() => {
+    if (!sdkContextUsage) return deriveContext(messages, rawModel);
+    const { usedTokens: used, windowTokens: max, model } = sdkContextUsage;
+    return { used, max, model, pct: Math.round((used * 100) / max) };
+  }, [messages, rawModel, sdkContextUsage]);
 
   // Resolve a dispatched sub-agent's identity color from its definition
   // (`subagent_type` → agent.color). Project agents win over globals on name
@@ -606,7 +621,7 @@ export function TranscriptBody({
 
   const pill = (
     <ChatControlPill
-      vitals={{ ctx, session: summary }}
+      vitals={{ ctx, session: summary, sdkSummary }}
       find={{
         query: findQuery,
         setQuery: q => {

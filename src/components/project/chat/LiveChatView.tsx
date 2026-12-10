@@ -352,6 +352,8 @@ export function LiveChatView({
               sessionId={chat.sessionId}
               jumpToMessageRef={jumpToMessageRef}
               summary={summary}
+              sdkContextUsage={liveInTerminal ? null : chat.contextUsage}
+              sdkSummary={liveInTerminal ? null : chat.summary}
               hidden={overlay !== null}
               onOpenTool={openTool}
               onOpenSkill={openSkill}

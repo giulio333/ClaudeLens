@@ -393,9 +393,7 @@ export const FIELDS = {
   'assistant.isApiErrorMessage': candidate(
     'the turn failed against the API; the transcript renders it as ordinary assistant prose'
   ),
-  'assistant.isAbortedMidStream': candidate(
-    'the turn was interrupted mid-stream, so its content is a fragment — worth marking, the way "sent mid-turn" marks an absorbed message'
-  ),
+  'assistant.isAbortedMidStream': read('session-reader'),
   'assistant.truncatedAfterOutput': candidate(
     'output was cut; the transcript shows the fragment as if complete'
   ),

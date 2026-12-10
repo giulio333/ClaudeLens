@@ -5,7 +5,12 @@
 // without an SDK session. Covered by test/chat-stream.test.ts.
 
 import { randomUUID } from 'crypto';
-import type { ChatMessage, ChatTurnSummary } from '../shared/chat-types';
+import type {
+  ChatContextUsage,
+  ChatCostBasis,
+  ChatMessage,
+  ChatTurnSummary,
+} from '../shared/chat-types';
 import { mapSdkMessageToChat, withToolUseResult, type SdkSessionMessage } from './session-reader';
 
 // The same words for a compaction in the live chat and in a reread transcript.
@@ -37,7 +42,22 @@ export function summarizeResult(msg: unknown): ChatTurnSummary {
   const r = (msg ?? {}) as Record<string, unknown>;
   const usage = (r.usage ?? {}) as Record<string, unknown>;
   const modelUsage = (r.modelUsage ?? {}) as Record<string, unknown>;
-  const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
+  const isId = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
+  const ids = Array.isArray(r.user_message_uuids) ? r.user_message_uuids.filter(isId) : [];
+  if (isId(r.user_message_uuid) && !ids.includes(r.user_message_uuid))
+    ids.push(r.user_message_uuid);
+  const pricingByModel = Object.entries(modelUsage).flatMap(([model, entry]) => {
+    const { costUSD, costBasis } = (entry ?? {}) as Record<string, unknown>;
+    if (typeof costUSD !== 'number' || !Number.isFinite(costUSD) || costUSD < 0) return [];
+    const basis: ChatCostBasis =
+      costBasis === 'list' || costBasis === undefined
+        ? 'list'
+        : costBasis === 'managed'
+          ? 'managed'
+          : 'unknown';
+    return [{ model, basis }];
+  });
+  const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
   return {
     totalCostUsd: num(r.total_cost_usd),
     inputTokens: num(usage.input_tokens),
@@ -46,6 +66,30 @@ export function summarizeResult(msg: unknown): ChatTurnSummary {
     cacheWriteTokens: num(usage.cache_creation_input_tokens),
     numTurns: num(r.num_turns),
     models: Object.keys(modelUsage),
+    ...(ids.length > 0 && { userMessageUuids: ids }),
+    ...(pricingByModel.length > 0 && { pricingByModel }),
+  };
+}
+
+/** The SDK's window can be the compaction threshold instead of the model limit. */
+export function summarizeContextUsage(usage: {
+  totalTokens: number;
+  rawMaxTokens: number;
+  model?: string;
+}): ChatContextUsage | null {
+  const { totalTokens, rawMaxTokens } = usage;
+  if (
+    !Number.isFinite(totalTokens) ||
+    !Number.isFinite(rawMaxTokens) ||
+    totalTokens < 0 ||
+    rawMaxTokens <= 0
+  ) {
+    return null;
+  }
+  return {
+    usedTokens: totalTokens,
+    windowTokens: rawMaxTokens,
+    ...(typeof usage.model === 'string' && usage.model && { model: usage.model }),
   };
 }
 

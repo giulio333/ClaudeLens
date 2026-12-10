@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { SessionSummary } from '../../../hooks/useIPC';
+import type { ChatTurnSummary, SessionSummary } from '../../../hooks/useIPC';
 import { ChatDetailsFilter, ModelRun } from './utils';
 import { fmtCost, fmtModel, modelColor } from '../utils';
-import type { ContextState } from '../terminal/context-window';
+import type { ContextReading } from '../terminal/context-window';
 import { ContextPopover, SpendPopover } from '../terminal/VitalsPopover';
 import { CHAT_EXPORT_PRESETS, ChatExportFormat, ChatExportPreset } from './export';
 import {
@@ -211,7 +211,11 @@ export function ChatControlPill({
    *  claim. `session` is null when the host has no session row yet (a new SDK
    *  chat): the spend cell then prints an em dash too, for the same reason.
    *  Absent altogether (no `vitals`) the two cells simply do not exist. */
-  vitals?: { ctx: ContextState | null; session: SessionSummary | null } | null;
+  vitals?: {
+    ctx: ContextReading | null;
+    session: SessionSummary | null;
+    sdkSummary?: ChatTurnSummary | null;
+  } | null;
   /** Find-in-transcript. The reading column is windowed, so the browser's own
    *  Ctrl+F sees only the rows around the viewport; this is its replacement and
    *  the pill is where it lives. Navigation is by TURN, not by match — see
@@ -334,6 +338,8 @@ export function ChatControlPill({
   // Same threshold Mission Control used, and the same two consequences: the
   // figure turns and so does its gauge. A window this full is the one thing in
   // the pill that is about to cost the reader something.
+  const sdkSpend = vitals?.sdkSummary?.pricingByModel?.length ? vitals.sdkSummary : undefined;
+  const spend = vitals?.session?.estimatedCost ?? sdkSpend?.totalCostUsd;
   const ctxDanger = !!vitals?.ctx && vitals.ctx.pct >= 90;
   // The readout shares the slot above the pill with the narrated sentence and
   // sits under whatever sheet is raised, so it yields to a sheet and takes the
@@ -353,7 +359,11 @@ export function ChatControlPill({
         ))}
       {readout === 'ctx' && <ContextPopover ctx={vitals?.ctx ?? null} placement="pill" />}
       {readout === 'spend' && (
-        <SpendPopover summary={vitals?.session ?? undefined} placement="pill" />
+        <SpendPopover
+          summary={vitals?.session ?? undefined}
+          sdkSummary={sdkSpend}
+          placement="pill"
+        />
       )}
       {sheet === 'models' && switched && (
         <ModelDockSheet
@@ -542,7 +552,11 @@ export function ChatControlPill({
               className="cl-vitals-trigger cl-pill-ctx"
               data-danger={ctxDanger || undefined}
               tabIndex={0}
-              aria-label="Context window detail"
+              aria-label={
+                vitals.ctx
+                  ? `Context window detail: ${vitals.ctx.pct}% used`
+                  : 'Context window detail'
+              }
               onMouseEnter={() => hoverVital('ctx')}
               onMouseLeave={leaveVital}
               onFocus={() => setVitalFocus('ctx')}
@@ -555,13 +569,13 @@ export function ChatControlPill({
                   cy="7"
                   r={RING_R}
                   className="cl-pill-ring-fill"
-                  strokeDasharray={`${((vitals.ctx?.pct ?? 0) / 100) * RING_C} ${RING_C}`}
+                  strokeDasharray={`${(Math.min(100, vitals.ctx?.pct ?? 0) / 100) * RING_C} ${RING_C}`}
                   transform="rotate(-90 7 7)"
                 />
               </svg>
               <span className="cl-pill-ctx-n">
-                {vitals.ctx ? vitals.ctx.pct : '—'}
-                <em>%</em>
+                {vitals.ctx?.pct ?? '—'}
+                {vitals.ctx && <em>%</em>}
               </span>
               <span className="cl-pill-fold">
                 <span>
@@ -580,7 +594,7 @@ export function ChatControlPill({
                   onFocus={() => setVitalFocus('spend')}
                   onBlur={() => setVitalFocus(null)}
                 >
-                  {vitals.session ? fmtCost(vitals.session.estimatedCost) : '—'}
+                  {spend === undefined ? '—' : fmtCost(spend)}
                 </span>
                 <span className="cl-pill-div" />
               </span>

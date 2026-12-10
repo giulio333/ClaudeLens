@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeContext } from '../src/hooks/useTheme';
 import { ChatView } from '../src/components/project/chat/ChatView';
 import { TranscriptBody } from '../src/components/project/chat/TranscriptBody';
+import { summarizeResult } from '../electron/modules/chat-stream';
 import type { ChatMessage } from '../src/types';
 import {
   installFakeElectronAPI,
@@ -226,9 +227,92 @@ describe('the Lens, fed from disk', () => {
     await screen.findByText('Updated');
     expect(spend()).toBe('$0.42');
   });
+
+  it('shows the latest recorded context estimate in the Lens', async () => {
+    bridge.api.sessions.getChat.mockResolvedValue(
+      ok([
+        ...CONVERSATION,
+        {
+          ...CONVERSATION[1],
+          uuid: 'context-turn',
+          model: 'claude-haiku-4-5',
+          usage: {
+            inputTokens: 10000,
+            outputTokens: 1000,
+            cacheReadTokens: 50000,
+            cacheWriteTokens: 20000,
+          },
+        },
+      ])
+    );
+    mount(<ChatView embedded project={PROJECT} session={sessionSummary()} onBack={vi.fn()} />);
+    const meter = await screen.findByLabelText('Context window detail: 40% used');
+    fireEvent.focus(meter);
+    expect(screen.getByText(/Transcript estimate/)).toBeTruthy();
+  });
 });
 
 describe('the column without a session row', () => {
+  it('keeps the interruption marker when the response had no visible text', () => {
+    mount(
+      <TranscriptBody
+        project={PROJECT}
+        messages={[{ ...CONVERSATION[1], content: [], aborted: true }]}
+        scrollKey="sdk-chat"
+        sessionId={null}
+        summary={null}
+        onOpenTool={vi.fn()}
+      />
+    );
+    expect(screen.getByText('Response interrupted')).toBeTruthy();
+  });
+
+  it('keeps the interrupted response and shows SDK spend by pricing basis', () => {
+    mount(
+      <TranscriptBody
+        project={PROJECT}
+        messages={[{ ...CONVERSATION[1], aborted: true }]}
+        scrollKey="sdk-chat"
+        sessionId={null}
+        summary={null}
+        sdkSummary={summarizeResult({
+          total_cost_usd: 0.42,
+          modelUsage: {
+            'claude-haiku-4-5': { costUSD: 0.07, costBasis: 'list' },
+            'claude-opus-4-8': { costUSD: 0.15, costBasis: 'managed' },
+            'claude-sonnet-5': { costUSD: 0.2, costBasis: 'unknown' },
+          },
+        })}
+        onOpenTool={vi.fn()}
+      />
+    );
+    expect(screen.getByText('I will fix the import.')).toBeTruthy();
+    expect(screen.getByText('Response interrupted')).toBeTruthy();
+    expect(spend()).toBe('$0.42');
+    fireEvent.focus(screen.getByLabelText('Session spend detail'));
+    expect(screen.getByText('List price')).toBeTruthy();
+    expect(screen.getByText('Organization-managed pricing')).toBeTruthy();
+    expect(screen.getByText('Unknown rate (SDK estimate)')).toBeTruthy();
+  });
+
+  it('shows the SDK reading in the same pill and keeps over-limit percentages visible', () => {
+    mount(
+      <TranscriptBody
+        project={PROJECT}
+        messages={CONVERSATION}
+        scrollKey="sdk-chat"
+        sessionId={null}
+        summary={null}
+        sdkContextUsage={{ usedTokens: 410000, windowTokens: 400000 }}
+        onOpenTool={vi.fn()}
+      />
+    );
+    const meter = screen.getByLabelText('Context window detail: 103% used');
+    fireEvent.focus(meter);
+    expect(screen.getByText(/SDK estimate/)).toBeTruthy();
+    expect(screen.queryByText('cache read')).toBeNull();
+  });
+
   it('prints a dash for spend, not a zero', () => {
     mount(
       <TranscriptBody

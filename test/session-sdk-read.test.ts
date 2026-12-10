@@ -53,6 +53,7 @@ beforeAll(() => {
         isSidechain: false,
         type: 'assistant',
         uuid: 'a1',
+        isAbortedMidStream: true,
         timestamp: '2026-06-17T10:00:01.000Z',
         message: {
           model: 'claude-opus-4-8',
@@ -75,6 +76,14 @@ afterAll(() => {
 });
 
 describe('readChatSessionViaSdk', () => {
+  it('restores a persisted interruption marker on the assistant row read by the SDK', async () => {
+    const projectDir = join(home, '.claude', 'projects', '-tmp-fakeproj');
+    const messages = await readChatSessionViaSdk(SESSION_ID, { projectDir });
+    expect(messages).toHaveLength(2);
+    expect(messages[1]).toMatchObject({ uuid: 'a1', role: 'assistant', aborted: true });
+    expect(messages[0].aborted).toBeUndefined();
+  });
+
   it('reads and maps a saved transcript to ChatMessage[]', async () => {
     const messages = await readChatSessionViaSdk(SESSION_ID);
     expect(messages).toHaveLength(2);

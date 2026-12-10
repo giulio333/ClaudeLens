@@ -102,9 +102,11 @@ import type {
   PermissionDecision,
   ToolActivity,
   ChatTurnSummary,
+  ChatContextUsage,
   ChatChunkEvent,
   ChatToolActivityEvent,
   ChatMessageEvent,
+  ChatContextUsageEvent,
   ChatDoneEvent,
   ChatErrorEvent,
   NotificationEvent,
@@ -177,6 +179,7 @@ export type {
   PermissionDecision,
   ToolActivity,
   ChatTurnSummary,
+  ChatContextUsage,
   ChatChunkEvent,
   ChatToolActivityEvent,
   ChatMessageEvent,
@@ -336,6 +339,7 @@ declare global {
         onChatChunk: (cb: (event: ChatChunkEvent) => void) => () => void;
         onChatToolActivity: (cb: (event: ChatToolActivityEvent) => void) => () => void;
         onChatMessage: (cb: (event: ChatMessageEvent) => void) => () => void;
+        onChatContextUsage: (cb: (event: ChatContextUsageEvent) => void) => () => void;
         onChatDone: (cb: (event: ChatDoneEvent) => void) => () => void;
         onChatError: (cb: (event: ChatErrorEvent) => void) => () => void;
       };

@@ -75,6 +75,8 @@ export type {
   MessageUsage,
   ToolActivity,
   ChatTurnSummary,
+  ChatContextUsage,
+  ChatContextUsageEvent,
   ChatChunkEvent,
   ChatToolActivityEvent,
   ChatMessageEvent,

@@ -757,6 +757,7 @@ export const MessageBubble = memo(function MessageBubble({
   const showQuestions = questionGroups.length > 0;
 
   const hasVisibleContent =
+    msg.aborted === true ||
     textBlocks.length > 0 ||
     // A prompt that is only a pasted image has no text and no tools, and
     // used to be dropped here — the turn reacting to it read as reacting to
@@ -937,7 +938,7 @@ export const MessageBubble = memo(function MessageBubble({
     );
   }
 
-  const isAgentOnly = showAgentStrip && textBlocks.length === 0;
+  const isAgentOnly = showAgentStrip && textBlocks.length === 0 && !msg.aborted;
 
   return (
     <article
@@ -983,6 +984,7 @@ export const MessageBubble = memo(function MessageBubble({
           )}
           <span className="cl-turn-who">{roleLabel}</span>
           {processed.advisor && <AdvisorChip consult={processed.advisor} />}
+          {msg.aborted && <span className="cl-turn-interrupted-badge">Response interrupted</span>}
           {msg.queued && (
             // Typed while Claude was already working, and absorbed into that
             // turn — so it was never a turn of its own, and the reply to it sits

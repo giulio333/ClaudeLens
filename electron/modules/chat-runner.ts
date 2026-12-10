@@ -28,6 +28,7 @@ import { sdkExecutableOption } from './claude-executable';
 import type {
   ToolActivity,
   ChatTurnSummary,
+  ChatContextUsage,
   SideQuestionAnswer,
   SideQuestionTurn,
 } from '../shared/chat-types';
@@ -36,6 +37,7 @@ import {
   noteMessage,
   compactBoundaryNote,
   summarizeResult,
+  summarizeContextUsage,
   isPromptEcho,
   isSubagentTraffic,
   streamedChatMessage,
@@ -101,6 +103,7 @@ export interface ChatCallbacks {
    *  old one-shot `onDone`, the session stays alive — this just means the
    *  in-flight turn finished and the composer can re-enable. */
   onTurnEnd: (summary: ChatTurnSummary) => void;
+  onContextUsage: (usage: ChatContextUsage | null) => void;
   /** Fired once when the whole session ends (generator closed, aborted, or a
    *  fatal stream error) — the persistent `query()` is gone. */
   onClosed: () => void;
@@ -131,6 +134,7 @@ export class ChatSession {
   // on the `result` message — we only surface that when no assistant turn ran, so
   // a normal reply isn't echoed twice. Reset at the end of every turn.
   private sawAssistant = false;
+  private contextRequest = 0;
 
   constructor(params: ChatSessionParams, cb: ChatCallbacks) {
     this.sessionId = params.resume ?? params.sessionId ?? randomUUID();
@@ -207,6 +211,18 @@ export class ChatSession {
     this.queue = [];
     this.abort.abort();
     this.wake();
+  }
+
+  private async updateContextUsage(cb: ChatCallbacks): Promise<void> {
+    const request = ++this.contextRequest;
+    let usage: ChatContextUsage | null = null;
+    try {
+      const result = await this.query?.getContextUsage({ detail: 'summary' });
+      if (result) usage = summarizeContextUsage(result);
+    } catch {
+      // Older fallback CLIs may not support the control request.
+    }
+    if (!this.closed && request === this.contextRequest) cb.onContextUsage(usage);
   }
 
   private async consume(params: ChatSessionParams, cb: ChatCallbacks): Promise<void> {
@@ -308,6 +324,7 @@ export class ChatSession {
           // waiting on the generator for the next send.
           this.sawAssistant = false;
           cb.onTurnEnd(summarizeResult(msg));
+          void this.updateContextUsage(cb);
         }
       }
     } catch (e) {

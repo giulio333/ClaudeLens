@@ -553,6 +553,7 @@ export function describeTurn(
   const hasTools = standardToolGroups.length > 0;
 
   const hasVisibleContent =
+    msg.aborted === true ||
     hasText ||
     hasNote ||
     (showThinking && hasLongThinking) ||

@@ -179,6 +179,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     onChatToolActivity: (cb: (event: unknown) => void) =>
       subscribe('sessions:chatToolActivity', cb),
     onChatMessage: (cb: (event: unknown) => void) => subscribe('sessions:chatMessage', cb),
+    onChatContextUsage: (cb: (event: unknown) => void) =>
+      subscribe('sessions:chatContextUsage', cb),
     onChatDone: (cb: (event: unknown) => void) => subscribe('sessions:chatDone', cb),
     onChatError: (cb: (event: unknown) => void) => subscribe('sessions:chatError', cb),
   },

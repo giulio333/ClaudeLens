@@ -35,6 +35,7 @@ import type { RemoteLensState } from '../../electron/shared/remote-session';
 import type { StatusSummary } from '../../electron/shared/status-surface';
 import type {
   ChatChunkEvent,
+  ChatContextUsageEvent,
   ChatDoneEvent,
   ChatErrorEvent,
   ChatMessage,
@@ -135,6 +136,7 @@ export function createChannels() {
     chatChunk: new Channel<ChatChunkEvent>(),
     chatToolActivity: new Channel<ChatToolActivityEvent>(),
     chatMessage: new Channel<ChatMessageEvent>(),
+    chatContextUsage: new Channel<ChatContextUsageEvent>(),
     chatDone: new Channel<ChatDoneEvent>(),
     chatError: new Channel<ChatErrorEvent>(),
     permissionRequest: new Channel<PermissionRequest>(),
@@ -214,6 +216,7 @@ export function createFakeElectronAPI(channels: FakeChannels) {
     onChatChunk: channels.chatChunk.subscribe,
     onChatToolActivity: channels.chatToolActivity.subscribe,
     onChatMessage: channels.chatMessage.subscribe,
+    onChatContextUsage: channels.chatContextUsage.subscribe,
     onChatDone: channels.chatDone.subscribe,
     onChatError: channels.chatError.subscribe,
     onPermissionRequest: channels.permissionRequest.subscribe,

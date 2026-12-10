@@ -1,7 +1,7 @@
-import type { CSSProperties, ReactNode } from 'react';
-import type { SessionSummary } from '../../../types';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import type { ChatTurnSummary, SessionSummary } from '../../../types';
 import { fmtCost, fmtModel } from '../utils';
-import type { ContextState } from './context-window';
+import type { ContextReading } from './context-window';
 import { kTok } from './mission-feed';
 import {
   ReadoutShell,
@@ -89,13 +89,17 @@ export function ContextPopover({
   ctx,
   placement,
 }: {
-  ctx: ContextState | null;
+  ctx: ContextReading | null;
   placement?: VitalsPlacement;
 }) {
   if (!ctx) {
     return (
       <Shell title="CONTEXT WINDOW" placement={placement}>
-        <Waiting text="waiting for the first turn…" />
+        <Waiting
+          text={
+            placement === 'pill' ? 'No context reading available.' : 'waiting for the first turn…'
+          }
+        />
       </Shell>
     );
   }
@@ -104,7 +108,10 @@ export function ContextPopover({
   const left = Math.max(0, ctx.max - ctx.used);
   const share = (n: number) => (ctx.used > 0 ? (n / ctx.used) * 100 : 0);
   const windowLabel = ctx.max >= 1_000_000 ? '1M' : `${Math.round(ctx.max / 1000)}k`;
-  const meta = [ctx.model ? fmtModel(ctx.model) : null, windowLabel].filter(Boolean).join(' · ');
+  const source = 'cacheRead' in ctx ? 'Transcript estimate' : 'SDK estimate';
+  const meta = [ctx.model ? fmtModel(ctx.model) : null, windowLabel, placement === 'pill' && source]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Shell title="CONTEXT WINDOW" meta={meta} placement={placement}>
@@ -120,7 +127,11 @@ export function ContextPopover({
           {ctx.pct}
           <span style={{ fontSize: 13, color: 'var(--cl-ink-3)' }}>%</span>
         </span>
-        <Fill pct={ctx.pct} color={danger ? 'var(--cl-danger)' : RAMP.full} height={5} />
+        <Fill
+          pct={Math.min(100, ctx.pct)}
+          color={danger ? 'var(--cl-danger)' : RAMP.full}
+          height={5}
+        />
       </div>
 
       <div className="flex" style={{ gap: 10, marginTop: 13 }}>
@@ -129,26 +140,59 @@ export function ContextPopover({
         <Cell label="TOTAL" value={kTok(ctx.max)} />
       </div>
 
-      <Rule />
-      <Part
-        label="cache read"
-        value={kTok(ctx.cacheRead)}
-        share={share(ctx.cacheRead)}
-        color={RAMP.soft}
-      />
-      <Part
-        label="fresh input"
-        value={kTok(ctx.freshInput)}
-        share={share(ctx.freshInput)}
-        color={RAMP.full}
-      />
-      <Part
-        label="cache write"
-        value={kTok(ctx.cacheWrite)}
-        share={share(ctx.cacheWrite)}
-        color={RAMP.mid}
-      />
+      {'cacheRead' in ctx && (
+        <>
+          <Rule />
+          <Part
+            label="cache read"
+            value={kTok(ctx.cacheRead)}
+            share={share(ctx.cacheRead)}
+            color={RAMP.soft}
+          />
+          <Part
+            label="fresh input"
+            value={kTok(ctx.freshInput)}
+            share={share(ctx.freshInput)}
+            color={RAMP.full}
+          />
+          <Part
+            label="cache write"
+            value={kTok(ctx.cacheWrite)}
+            share={share(ctx.cacheWrite)}
+            color={RAMP.mid}
+          />
+        </>
+      )}
     </Shell>
+  );
+}
+
+const SDK_PRICING_LABELS = {
+  list: 'List price',
+  managed: 'Organization-managed pricing',
+  unknown: 'Unknown rate (SDK estimate)',
+};
+
+function SdkSpendDetails({ summary }: { summary: ChatTurnSummary }) {
+  if (!summary.pricingByModel?.length) return null;
+  return (
+    <div className="mt-3 font-mono text-[10px]">
+      <div className="flex justify-between gap-3">
+        <span>SDK spend estimate</span>
+        <strong>{fmtCost(summary.totalCostUsd)}</strong>
+      </div>
+      <p className="mt-2 text-[var(--cl-ink-4)]">Latest pricing basis by model</p>
+      <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+        {summary.pricingByModel.map(({ model, basis }) => (
+          <Fragment key={model}>
+            <dt className="truncate" title={model}>
+              {fmtModel(model)}
+            </dt>
+            <dd className="text-right">{SDK_PRICING_LABELS[basis]}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    </div>
   );
 }
 
@@ -157,15 +201,21 @@ export function ContextPopover({
  *  instrument rather than two tooltips. */
 export function SpendPopover({
   summary,
+  sdkSummary,
   placement,
 }: {
   summary: SessionSummary | undefined;
+  sdkSummary?: ChatTurnSummary;
   placement?: VitalsPlacement;
 }) {
   if (!summary) {
     return (
       <Shell title="SESSION SPEND" placement={placement}>
-        <Waiting text="no cost recorded yet…" />
+        {sdkSummary ? (
+          <SdkSpendDetails summary={sdkSummary} />
+        ) : (
+          <Waiting text="no cost recorded yet…" />
+        )}
       </Shell>
     );
   }
@@ -180,7 +230,7 @@ export function SpendPopover({
   return (
     <Shell
       title="SESSION SPEND"
-      meta={`${summary.messageCount} ${summary.messageCount === 1 ? 'msg' : 'msgs'}`}
+      meta={`${summary.messageCount} ${summary.messageCount === 1 ? 'msg' : 'msgs'}${sdkSummary ? ' · Transcript estimate' : ''}`}
       placement={placement}
     >
       <div className="flex items-center" style={{ gap: 11, marginTop: 11 }}>
@@ -251,6 +301,12 @@ export function SpendPopover({
         share={share(summary.cacheWriteTokens)}
         color={RAMP.mid}
       />
+      {sdkSummary && (
+        <>
+          <Rule />
+          <SdkSpendDetails summary={sdkSummary} />
+        </>
+      )}
     </Shell>
   );
 }
