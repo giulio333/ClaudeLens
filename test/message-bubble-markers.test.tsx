@@ -10,7 +10,7 @@
 //    because the only signal for it (`isSkill`) is set from a transcript row
 //    the SDK read drops.
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { StrictMode } from 'react';
 import { cleanup, render, fireEvent } from '@testing-library/react';
 import { AdvisorBadge, MessageBubble } from '../src/components/project/chat/MessageBubble';
@@ -65,6 +65,83 @@ describe('a message absorbed into the running turn', () => {
   it('leaves an ordinary user turn unmarked', () => {
     const { container } = mount(userMessage('fai la cosa'));
     expect(container.querySelector('.cl-turn-queued-badge')).toBeNull();
+  });
+});
+
+describe('memory changes in the transcript', () => {
+  const file = '/home/example/.claude/projects/example/memory/feedback_reports.md';
+
+  it('keeps a confirmed memory-only update visible in MIN and opens its change', () => {
+    const assistant: ChatMessage = {
+      uuid: 'memory-update',
+      role: 'assistant',
+      timestamp: '2026-09-08T15:53:19.660Z',
+      content: [
+        {
+          type: 'tool_use',
+          id: 'memory-edit',
+          name: 'Edit',
+          input: { file_path: file, old_string: 'Monthly reports', new_string: 'Weekly reports' },
+        },
+      ],
+    };
+    const result = userMessage('', {
+      uuid: 'memory-result',
+      content: [
+        { type: 'tool_result', toolUseId: 'memory-edit', content: 'Updated', isError: false },
+      ],
+    });
+    const [processed] = buildProcessedMessages([assistant, result]);
+    expect(describeTurn(processed, 'minimal').toolsOnly).toBe(false);
+
+    const onOpenToolDetail = vi.fn();
+    const view = mount(assistant, { processed, onOpenToolDetail });
+    const card = view.container.querySelector('.cl-memory-change');
+    expect(card?.textContent).toContain('Memory updated');
+    expect(card?.querySelector('del')?.textContent).toBe('Monthly reports');
+    expect(card?.querySelector('ins')?.textContent).toBe('Weekly reports');
+    fireEvent.click(view.getByRole('button', { name: 'View change' }));
+    expect(onOpenToolDetail).toHaveBeenCalledWith(processed.toolGroups[0]);
+  });
+
+  it('waits for success and groups confirmed topics without the memory index', () => {
+    const paths = [
+      file,
+      file.replace('feedback_reports.md', 'project_notes.md'),
+      file.replace('feedback_reports.md', 'MEMORY.md'),
+    ];
+    const assistant: ChatMessage = {
+      uuid: 'memory-writes',
+      role: 'assistant',
+      timestamp: '2026-09-08T15:53:19.660Z',
+      content: paths.map((file_path, i) => ({
+        type: 'tool_use',
+        id: `write-${i}`,
+        name: 'Write',
+        input: { file_path, content: 'Remember this.' },
+      })),
+    };
+    const results = (isError: boolean) =>
+      userMessage('', {
+        content: paths.map((_, i) => ({
+          type: 'tool_result',
+          toolUseId: `write-${i}`,
+          content: 'File created successfully',
+          isError,
+        })),
+      });
+
+    const pending = mount(assistant);
+    expect(pending.container.querySelector('.cl-memory-change')).toBeNull();
+    const [failed] = buildProcessedMessages([assistant, results(true)]);
+    expect(describeTurn(failed, 'minimal').toolsOnly).toBe(true);
+
+    const [confirmed] = buildProcessedMessages([assistant, results(false)]);
+    const view = mount(assistant, { processed: confirmed });
+    const card = view.container.querySelector('details.cl-memory-change');
+    expect(card?.querySelector('summary')?.textContent).toBe('2 memories changed');
+    expect(card?.querySelectorAll('ins')).toHaveLength(2);
+    expect(card?.textContent).toContain('Memory saved');
   });
 });
 
