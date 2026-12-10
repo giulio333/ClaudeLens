@@ -890,12 +890,14 @@ function MemoryChangeDetail({
   projectHash,
   projectRoot,
   onClose,
+  beforeOpenHistoryTurn,
 }: {
   group: ToolGroup;
   path: string;
   projectHash: string | null;
   projectRoot?: string;
   onClose?: () => void;
+  beforeOpenHistoryTurn: () => void;
 }) {
   const { name, input } = group.use;
   const snapshot =
@@ -913,6 +915,7 @@ function MemoryChangeDetail({
       projectHash={projectHash}
       projectRoot={projectRoot}
       onClose={onClose}
+      beforeOpenHistoryTurn={beforeOpenHistoryTurn}
       change={{
         snapshot,
         diff:
@@ -950,6 +953,7 @@ export function ToolDetailPanel({
         projectHash={projectHash}
         projectRoot={projectRoot}
         onClose={chromeless ? undefined : onBack}
+        beforeOpenHistoryTurn={onBack}
       />
     );
   }

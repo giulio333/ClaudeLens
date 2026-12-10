@@ -6,6 +6,8 @@ import {
   useSessionList,
   useMemoryProject,
 } from '../../../hooks/useIPC';
+import { MemoryFileHistory } from './MemoryFileHistory';
+import { joinRoot } from '../files/file-viewer';
 import { MemoryOrbit } from './MemoryOrbit';
 import { EntityDetailView, EntityConfig } from '../shared/EntityDetailView';
 import {
@@ -214,6 +216,7 @@ export function MemoryTopicView({
   topic,
   content,
   hash,
+  projectRoot,
   onBack,
   onOpenSession,
   onOpenTopic,
@@ -221,6 +224,7 @@ export function MemoryTopicView({
   topic: MemoryTopic;
   content: string;
   hash: string;
+  projectRoot?: string;
   onBack: () => void;
   onOpenSession?: (session: SessionSummary) => void;
   onOpenTopic?: (topic: MemoryTopic, content: string) => void;
@@ -266,7 +270,19 @@ export function MemoryTopicView({
   // assoluto scriverebbe `memory//Users/…`.
   const location = topic.isExternal ? topic.filename : `memory/${topic.filename}`;
 
+  const historyTarget =
+    topic.isExternal || /^(?:[/\\]|[a-z]:[/\\])/i.test(topic.filename)
+      ? { path: topic.filename }
+      : topic.isProjectLevel
+        ? projectRoot && {
+            path: joinRoot(projectRoot, `.claude/memory/${topic.filename.replace(/^\.\//, '')}`),
+          }
+        : { userMemory: { hash, filename: topic.filename } };
+
   const config: EntityConfig = {
+    afterBody: historyTarget ? (
+      <MemoryFileHistory key={topic.filename} hash={hash} target={historyTarget} />
+    ) : undefined,
     kind: 'memory',
     name: topic.name,
     titleGlyph: '.md',

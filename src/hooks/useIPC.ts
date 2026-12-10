@@ -1,5 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import {
+  collectMemoryFileChanges,
+  type MemoryHistoryTarget,
+  type MemoryHistoryEntry,
+} from '../components/project/memory/memory-history';
 import { keysForScope, scopesFromPayload } from './dataChangeScopes';
 import type {
   PromptTemplate,
@@ -1183,6 +1188,40 @@ export function useChatSession(hash: string, filename: string | null) {
     queryFn: async () =>
       keepLastGood(qc, key, await unwrap(window.electronAPI.sessions.getChat(hash, filename!))),
     enabled: filename !== null,
+  });
+}
+
+/** Scan on demand, one transcript at a time, keeping only changes to this file. */
+export function useMemoryFileHistory(hash: string, target: MemoryHistoryTarget) {
+  return useQuery({
+    queryKey: ['memory:file-history', hash, target],
+    refetchOnWindowFocus: false,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const sessions = await unwrap(window.electronAPI.sessions.listByProject(hash));
+      const entries: MemoryHistoryEntry[] = [];
+      let unreadable = 0;
+      for (const session of sessions) {
+        signal.throwIfAborted();
+        let messages: ChatMessage[] | null;
+        try {
+          messages = await unwrap(window.electronAPI.sessions.getChat(hash, session.filename));
+        } catch {
+          unreadable++;
+          continue;
+        }
+        signal.throwIfAborted();
+        if (messages === null) {
+          unreadable++;
+          continue;
+        }
+        entries.push(...collectMemoryFileChanges(messages, target, session));
+      }
+      return {
+        entries: entries.sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
+        unreadable,
+      };
+    },
   });
 }
 
