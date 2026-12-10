@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import hljs from 'highlight.js/lib/common';
+import { FileHistoryOpener } from '../files/file-history-navigation';
 import { resolveLang } from './code-lang';
 
 /** TopBar badge shown when the session is currently live in a terminal
@@ -28,14 +29,21 @@ export function PathChip({ path }: { path: string }) {
   const parts = path.split(/[\\/]/);
   const file = parts.pop() ?? path;
   const dir = parts.join('/') || '/';
-  return (
-    <div
-      className="flex items-center gap-1.5 bg-[var(--cl-paper-3)] border border-[var(--cl-line)] px-3 py-2 text-[12px] font-mono min-w-0 overflow-hidden"
-      style={{ borderRadius: '2px' }}
-    >
+  const openHistory = useContext(FileHistoryOpener)?.(path);
+  const className =
+    'flex items-center gap-1.5 bg-[var(--cl-paper-3)] border border-[var(--cl-line)] px-3 py-2 text-[12px] font-mono min-w-0 overflow-hidden rounded-sm';
+  const content = (
+    <>
       <span className="text-[var(--cl-ink-3)] truncate shrink-1 min-w-0">{dir}/</span>
       <span className="text-[var(--cl-ink-2)] font-semibold shrink-0">{file}</span>
-    </div>
+    </>
+  );
+  return openHistory ? (
+    <button type="button" className={className} title={`History for ${file}`} onClick={openHistory}>
+      {content}
+    </button>
+  ) : (
+    <div className={className}>{content}</div>
   );
 }
 

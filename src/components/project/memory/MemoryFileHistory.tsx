@@ -5,7 +5,7 @@ import { sessionTitle } from '../utils';
 import type { MemoryHistoryEntry, MemoryHistoryTarget } from './memory-history';
 import { formatDate } from './utils';
 
-import { OpenMemoryHistoryTurn } from './memory-history-navigation';
+import { OpenFileHistoryTurn } from '../files/file-history-navigation';
 
 export function MemoryFileHistory({
   hash,
@@ -30,7 +30,7 @@ function MemoryHistoryResults({
   target,
   beforeOpenTurn,
 }: Parameters<typeof MemoryFileHistory>[0]) {
-  const openTurn = useContext(OpenMemoryHistoryTurn);
+  const openTurn = useContext(OpenFileHistoryTurn);
   const history = useMemoryFileHistory(hash, target);
   const entries = history.data?.entries ?? [];
   const unreadable = history.data?.unreadable ?? 0;

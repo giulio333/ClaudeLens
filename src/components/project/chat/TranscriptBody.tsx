@@ -25,6 +25,7 @@ import { useChatAutoScroll } from './useAutoScroll';
 import { useTranscriptModel } from './useTranscriptModel';
 import type { RemoteTranscript } from '../../remote-origin';
 import { DiffsOpenContext } from './diffs-open';
+import { FileHistoryOpener } from '../files/file-history-navigation';
 import { ToolWindowStateProvider } from './ToolWindowStateProvider';
 import { AdvisorBadge, MessageBubble, ToolsHiddenBadge } from './MessageBubble';
 import { ChatControlPill } from './ChatControlPill';
@@ -115,7 +116,7 @@ export function TranscriptBody({
   onOpenAgent?: (agent: Agent) => void;
   /** Opens a file the session read in the frame's Files viewer; undefined for a
    *  path it cannot open. */
-  fileOpenerFor?: (path: string) => (() => void) | undefined;
+  fileOpenerFor?: (path: string, history?: boolean) => (() => void) | undefined;
   /** Set to a jump to the turn holding a message, by uuid, for an outside
    *  navigator (Mission Control's rail); false when this column does not hold
    *  that message. */
@@ -435,31 +436,23 @@ export function TranscriptBody({
     [scrollToTurn, followRef]
   );
 
-  // Land on the turn a search hit points at.
-  //
-  // Runs once per uuid, gated on the transcript having loaded (`processed`
-  // starts empty and fills on the first read), and it may legitimately find
-  // nothing: `sessions:getChat` reads through the Agent SDK, which truncates at
-  // the compaction boundary, while the search reads the file. A hit in
-  // pre-`/compact` history is real and unreachable here — so the miss is
-  // reported rather than swallowed, and never approximated by scrolling
-  // somewhere plausible.
+  // Search and file history link to a transcript UUID. A tool-only turn can
+  // be folded away in MIN, so reveal it before consuming the focus request.
   const focusedRef = useRef<string | null>(null);
   const [focusMissed, setFocusMissed] = useState(false);
   useEffect(() => {
     if (!focusMessageUuid || processed.length === 0) return;
     if (focusedRef.current === focusMessageUuid) return;
-    focusedRef.current = focusMessageUuid;
     const idx = processed.findIndex(p => p.msg.uuid === focusMessageUuid);
-    if (idx < 0) {
-      setFocusMissed(true);
+    if (idx >= 0 && !rowIndexByTurn.has(idx + 1) && detailsFilter === 'minimal') {
+      setDetailsFilter('all');
       return;
     }
-    setFocusMissed(false);
-    // Turn numbers are 1-based indices into `processed` — the same numbering
-    // `useTranscriptModel` gives the row map.
-    jumpToTurn(idx + 1);
-  }, [focusMessageUuid, processed, jumpToTurn]);
+    focusedRef.current = focusMessageUuid;
+    const visible = idx >= 0 && rowIndexByTurn.has(idx + 1);
+    setFocusMissed(!visible);
+    if (visible) jumpToTurn(idx + 1);
+  }, [focusMessageUuid, processed, jumpToTurn, rowIndexByTurn, detailsFilter]);
 
   // The jump an outside navigator (Mission Control's rail) asks for, by message:
   // the rail numbers turns over its own read of the session, and this column's
@@ -680,8 +673,7 @@ export function TranscriptBody({
               borderBottom: '1px solid var(--cl-line)',
             }}
           >
-            That match is in this session's history but not in the transcript this view can load —
-            it sits before a <code>/compact</code>, which the reader stops at.{' '}
+            This turn is unavailable in the loaded transcript.{' '}
             <button
               onClick={() => setFocusMissed(false)}
               style={{ color: 'var(--cl-accent)', textDecoration: 'underline' }}
@@ -713,19 +705,23 @@ export function TranscriptBody({
                     scrollbar, the bottom-pinning ResizeObserver and the minimap
                     all see the whole session even though only the rows around the
                     viewport are mounted. */}
-                  <div className="cl-vlist" style={{ height: rowVirtualizer.getTotalSize() }}>
-                    {rowVirtualizer.getVirtualItems().map(v => (
-                      <div
-                        key={v.key}
-                        data-index={v.index}
-                        ref={rowVirtualizer.measureElement}
-                        className="cl-vrow"
-                        style={{ top: v.start }}
-                      >
-                        {renderRow(rows[v.index])}
-                      </div>
-                    ))}
-                  </div>
+                  <FileHistoryOpener.Provider
+                    value={fileOpenerFor ? path => fileOpenerFor(path, true) : null}
+                  >
+                    <div className="cl-vlist" style={{ height: rowVirtualizer.getTotalSize() }}>
+                      {rowVirtualizer.getVirtualItems().map(v => (
+                        <div
+                          key={v.key}
+                          data-index={v.index}
+                          ref={rowVirtualizer.measureElement}
+                          className="cl-vrow"
+                          style={{ top: v.start }}
+                        >
+                          {renderRow(rows[v.index])}
+                        </div>
+                      ))}
+                    </div>
+                  </FileHistoryOpener.Provider>
                   {/* After the list, never a row of it: an ephemeral row would shift
                     the virtualizer's indices on every chunk. Inside the observed
                     column, so the bottom pin follows it as it grows. */}

@@ -9,10 +9,16 @@
 import { StrictMode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ProjectDirEntry, ProjectFileAnswer } from '../src/types';
+import { OpenFileHistoryTurn } from '../src/components/project/files/file-history-navigation';
 import { ProjectFilesSection } from '../src/components/project/files/ProjectFilesSection';
-import { installFakeElectronAPI, ok, type FakeBridge } from './helpers/fake-electron-api';
+import {
+  installFakeElectronAPI,
+  ok,
+  sessionSummary,
+  type FakeBridge,
+} from './helpers/fake-electron-api';
 
 const ROOT = '/w/acme';
 
@@ -70,11 +76,13 @@ afterEach(() => {
   bridge.restore();
 });
 
-function mount() {
+function mount(onOpenTurn?: React.ContextType<typeof OpenFileHistoryTurn>) {
   return render(
     <StrictMode>
       <QueryClientProvider client={client}>
-        <ProjectFilesSection project={{ hash: '-w-acme', realPath: ROOT }} />
+        <OpenFileHistoryTurn.Provider value={onOpenTurn ?? null}>
+          <ProjectFilesSection project={{ hash: '-w-acme', realPath: ROOT }} />
+        </OpenFileHistoryTurn.Provider>
       </QueryClientProvider>
     </StrictMode>
   );
@@ -168,4 +176,38 @@ it('does not read a PDF at all: it opens in its own app', async () => {
   fireEvent.click(await row('spec.pdf'));
   expect(await screen.findByText('This kind of file opens in its own app.')).toBeTruthy();
   expect(bridge.api.files.readText).not.toHaveBeenCalled();
+});
+
+it('opens project file history on demand and jumps to the read in its session', async () => {
+  const jump = vi.fn();
+  const session = sessionSummary({ customTitle: 'Investigate the README' });
+  bridge.api.files.history.mockResolvedValue(
+    ok({
+      unreadable: 0,
+      sessions: [
+        {
+          session,
+          otherFiles: 2,
+          turns: [
+            {
+              messageUuid: 'read-turn',
+              timestamp: '2026-10-12T13:00:00Z',
+              missingDiff: false,
+              file: { path: 'README.md', ext: 'md', action: 'read', sources: [] },
+            },
+          ],
+        },
+      ],
+    })
+  );
+  mount(jump);
+  fireEvent.click(await row('README.md'));
+  expect(bridge.api.files.history).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole('button', { name: 'History' }));
+  expect(await screen.findByText('Investigate the README')).toBeTruthy();
+  expect(screen.getByText('Recorded touches by week')).toBeTruthy();
+  expect(screen.queryByText('Diff')).toBeNull();
+  expect(bridge.api.files.history).toHaveBeenCalledWith('-w-acme', 'README.md');
+  fireEvent.click(screen.getByRole('button', { name: 'Open transcript' }));
+  expect(jump).toHaveBeenCalledWith('-w-acme', session, 'read-turn', 'README.md');
 });

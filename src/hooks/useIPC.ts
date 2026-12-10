@@ -1,3 +1,4 @@
+import type { FileHistory } from '../../electron/modules/file-history';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import {
@@ -286,6 +287,7 @@ declare global {
         openFile: (root: string, rel: string) => Promise<IpcResult<null>>;
       };
       files: {
+        history: (hash: string, rel: string) => Promise<IpcResult<FileHistory>>;
         listDir: (root: string, rel: string) => Promise<IpcResult<ProjectDirListing>>;
         readText: (root: string, rel: string) => Promise<IpcResult<ProjectFileAnswer>>;
       };
@@ -1681,6 +1683,14 @@ export function useProjectDir(root: string | null, rel: string, enabled = true) 
  * knows the file changed — Mission Control counts the calls of its session
  * that touched the path — gets a fresh read without waiting for staleness.
  */
+export function useProjectFileHistory(hash: string, rel: string) {
+  return useQuery({
+    queryKey: ['files:history', hash, rel],
+    queryFn: () => unwrap(window.electronAPI.files.history(hash, rel)),
+    staleTime: Infinity,
+  });
+}
+
 export function useProjectFile(root: string | null, rel: string | null, version = 0) {
   return useQuery({
     queryKey: ['files:text', root, rel, version],

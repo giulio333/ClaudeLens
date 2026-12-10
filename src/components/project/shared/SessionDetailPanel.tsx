@@ -34,7 +34,7 @@ export function SessionDetailPanel({
   sessionId: string | null;
   onClose: () => void;
   /** Opens a file of this project in the frame's Files viewer. */
-  fileOpenerFor?: (path: string) => (() => void) | undefined;
+  fileOpenerFor?: (path: string, history?: boolean) => (() => void) | undefined;
   /** What this session did to each file, for the Files viewer's mark. */
   fileMarks?: SessionMarks | null;
   /** "Open chat" from a team's detail. */
@@ -48,6 +48,7 @@ export function SessionDetailPanel({
           onBack={onClose}
           projectHash={project.hash}
           projectRoot={project.realPath}
+          historyOpenerFor={path => fileOpenerFor?.(path, true)}
           chromeless
         />
       );
@@ -56,6 +57,7 @@ export function SessionDetailPanel({
         <FileChangePage
           file={overlay.change.file}
           onOpenFile={overlay.change.deleted ? undefined : fileOpenerFor?.(overlay.change.path)}
+          onOpenHistory={fileOpenerFor?.(overlay.change.path, true)}
         />
       );
     case 'skill-def':
@@ -92,9 +94,12 @@ export function SessionDetailPanel({
     case 'file':
       return (
         <FileViewer
-          key={overlay.rel}
+          key={`${overlay.rel}:${!!overlay.history}`}
           root={project.realPath}
           rel={overlay.rel}
+          projectHash={project.hash}
+          initialHistory={overlay.history}
+          beforeOpenHistoryTurn={onClose}
           version={fileMarks?.writes.get(overlay.rel) ?? 0}
           mark={fileMarks?.files.get(overlay.rel)}
         />

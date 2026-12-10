@@ -180,11 +180,14 @@ export function LiveChatView({
   const openTool = useCallback((group: ToolGroup) => setOverlay({ kind: 'tool', group }), []);
   const openSkill = useCallback((skill: Skill) => setOverlay({ kind: 'skill-def', skill }), []);
   const openAgent = useCallback((agent: Agent) => setOverlay({ kind: 'agent-def', agent }), []);
-  const openFile = useCallback((rel: string) => setOverlay({ kind: 'file', rel }), []);
+  const openFile = useCallback(
+    (rel: string, history = false) => setOverlay({ kind: 'file', rel, history }),
+    []
+  );
   const fileOpenerFor = useCallback(
-    (path: string) => {
+    (path: string, history = false) => {
       const rel = relToRoot(path, project.realPath);
-      return rel ? () => openFile(rel) : undefined;
+      return rel ? () => openFile(rel, history) : undefined;
     },
     [openFile, project.realPath]
   );

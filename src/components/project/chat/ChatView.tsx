@@ -56,7 +56,7 @@ export function ChatView({
   onOpenTool?: (group: ToolGroup) => void;
   /** Opens a file the session read in the Files viewer of the frame around the
    *  embedded view; undefined for a path it cannot open. */
-  fileOpenerFor?: (path: string) => (() => void) | undefined;
+  fileOpenerFor?: (path: string, history?: boolean) => (() => void) | undefined;
   /** Imperative handle for an outside navigator (Mission Control's rail): set
    *  to a jump to the turn holding a message, by uuid. Null while unmounted. */
   jumpToMessageRef?: MutableRefObject<((uuid: string) => boolean) | null>;
@@ -313,6 +313,7 @@ export function ChatView({
             onBack={() => setSelectedTool(null)}
             projectHash={remote ? null : project.hash}
             projectRoot={remote ? undefined : project.realPath}
+            historyOpenerFor={remote ? undefined : path => fileOpenerFor?.(path, true)}
             chromeless={!embedded}
           />
         ) : isError ? (

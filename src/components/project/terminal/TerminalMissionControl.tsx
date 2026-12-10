@@ -671,9 +671,9 @@ export function TerminalMissionControl({
   // A file a read, a diff or the rail names, opened in the Files viewer — when
   // it is a file of this project; elsewhere there is nothing to open it in.
   const fileOpenerFor = useCallback(
-    (path: string) => {
+    (path: string, history = false) => {
       const rel = relToRoot(path, project.realPath);
-      return rel ? () => setOverlay({ kind: 'file', rel }) : undefined;
+      return rel ? () => setOverlay({ kind: 'file', rel, history }) : undefined;
     },
     [project.realPath]
   );
