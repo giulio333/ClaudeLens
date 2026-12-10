@@ -7044,6 +7044,81 @@ button.cl-pill-model[data-on] {
   gap: 8px;
   min-width: 0;
 }
+.cl-memory-change {
+  width: fit-content;
+  max-width: min(100%, 34rem);
+  min-width: 0;
+  margin-block: 4px;
+  border: 1px solid var(--cl-line);
+  border-inline-start: 2px solid var(--cl-accent);
+  border-radius: 8px;
+  background: var(--cl-paper-2);
+}
+.cl-memory-change summary,
+.cl-memory-change-entry {
+  padding: 8px 12px;
+}
+.cl-memory-change summary {
+  color: var(--cl-ink-2);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cl-memory-change[open] .cl-memory-change-entry {
+  border-top: 1px solid var(--cl-line);
+}
+.cl-memory-change-heading,
+.cl-memory-change-preview {
+  display: flex;
+  align-items: baseline;
+  gap: 6px 10px;
+  min-width: 0;
+  font-size: 12px;
+}
+.cl-memory-change-heading {
+  flex-wrap: wrap;
+  color: var(--cl-ink-2);
+}
+.cl-memory-change-heading strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cl-memory-change-label {
+  color: var(--cl-ink-3);
+  font: 600 10px/1.4 var(--font-mono);
+}
+.cl-memory-change-preview {
+  margin-top: 5px;
+  color: var(--cl-ink-3);
+}
+.cl-memory-change-preview del,
+.cl-memory-change-preview ins {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cl-memory-change-preview ins {
+  padding-inline: 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--cl-accent) 13%, transparent);
+  color: var(--cl-ink-2);
+  text-decoration: none;
+}
+.cl-memory-change-entry button {
+  margin-top: 4px;
+  color: var(--cl-ink-3);
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.cl-memory-change-entry button:hover {
+  color: var(--cl-ink);
+}
+.cl-memory-change :is(summary, button):focus-visible {
+  outline: 2px solid var(--cl-accent);
+  outline-offset: 2px;
+}
 .cl-message-text {
   margin: 0;
   color: var(--cl-ink-2);

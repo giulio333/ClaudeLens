@@ -15,6 +15,7 @@ import {
   parseAnswersFromResultText,
   isQuestionDismissed,
   describeTurn,
+  confirmedMemoryChanges,
   thinkingNote,
   touchedFiles,
   mergeTouchedFiles,
@@ -38,6 +39,7 @@ import { MessageLine } from './MessageLine';
 import { CompactionMarker } from './CompactionMarker';
 import { previewLine } from './message-line';
 import { FileChangesStrip } from './FileChangesStrip';
+import { MemoryChangesCard } from './MemoryChangesCard';
 import { WebSourcesStrip } from './WebSourcesStrip';
 import { WEB_TOOLS } from './web';
 import { blockKey, isPersistableMessageUuid } from './highlights';
@@ -726,6 +728,7 @@ export const MessageBubble = memo(function MessageBubble({
   // Messages this session sent to another, or to an agent inside it.
   const messageGroups = toolGroups.filter(g => isMessageTool(g.use.name));
   const webGroups = toolGroups.filter(g => WEB_TOOLS.has(g.use.name));
+  const memoryChanges = confirmedMemoryChanges(toolGroups);
   // Tools rendered by the generic stack: never include AskUserQuestion (we have
   // a dedicated card) and, in minimal, never include agent dispatches either
   // (those use the AgentDispatchCard).
@@ -767,6 +770,7 @@ export const MessageBubble = memo(function MessageBubble({
     showSkillStrip ||
     showArtifactStrip ||
     showMessageStrip ||
+    memoryChanges.length > 0 ||
     showQuestions ||
     // An advisor consult sharing a message with hidden content: the header chip
     // is then the only thing left to render, and dropping the turn would lose it.
@@ -1033,7 +1037,8 @@ export const MessageBubble = memo(function MessageBubble({
               g =>
                 !(showAgentStrip && AGENT_TOOLS.has(g.use.name)) &&
                 !(showSkillStrip && g.use.name === SKILL_TOOL) &&
-                !(showMessageStrip && isMessageTool(g.use.name))
+                !(showMessageStrip && isMessageTool(g.use.name)) &&
+                (g.use.name === 'Bash' || !memoryChanges.some(touch => touch.items.includes(g)))
             ).length;
             return stripHidden > 0 && !showTools ? (
               <span className="cl-turn-tool-count">
@@ -1090,6 +1095,10 @@ export const MessageBubble = memo(function MessageBubble({
           )}
         </div>
 
+        {memoryChanges.length > 0 && (
+          <MemoryChangesCard changes={memoryChanges} onOpenTool={onOpenToolDetail} />
+        )}
+
         {!showTools && (hiddenWeb.length > 0 || webGroups.length > 0) && (
           // Pages fetched and searches run — the folded run's and this turn's
           // own. MIN hides the calls; the sources are what the answer stands on.
@@ -1103,6 +1112,9 @@ export const MessageBubble = memo(function MessageBubble({
             // turn's own (hidden) file tools. One chip per file at the turn foot.
             const ownFiles = touchedFiles(
               standardToolGroups.filter(g => !AGENT_TOOLS.has(g.use.name))
+            ).filter(
+              file =>
+                file.action === 'deleted' || !memoryChanges.some(touch => touch.path === file.path)
             );
             const allFiles = mergeTouchedFiles(hiddenFiles, ownFiles);
             return allFiles.length > 0 ? <FileChangesStrip files={allFiles} /> : null;

@@ -570,6 +570,7 @@ export function describeTurn(
     showSkillStrip ||
     showArtifactStrip ||
     showMessageStrip ||
+    confirmedMemoryChanges(toolGroups).length > 0 ||
     showQuestions ||
     // Mirrors MessageBubble: a consult riding a turn whose own content is
     // hidden still renders — as the header chip (an advisor-ONLY message never
@@ -1261,8 +1262,8 @@ export function buildMemoryActivity(
     }
     if (!MEMORY_TOOLS.has(g.use.name)) continue;
     const input = g.use.input as Record<string, unknown>;
-    const path = input.file_path as string | undefined;
-    if (!path) continue;
+    const path = input.file_path;
+    if (typeof path !== 'string' || !path) continue;
     const scope = memoryScopeOf(path);
     if (!scope) continue;
     if (isMemoryIndex(path)) {
@@ -1297,6 +1298,20 @@ export function buildMemoryActivity(
     touches: [...all.filter(t => t.writes > 0), ...all.filter(t => t.writes === 0)],
     indexOps,
   };
+}
+
+/** Chat reports completed writes at the message that issued them. The rail
+ *  also tracks reads and attempts, so only feed it successful mutation calls. */
+export function confirmedMemoryChanges(groups: ToolGroup[]): MemoryTouch[] {
+  const writes = groups.filter(
+    g =>
+      g.result &&
+      !g.result.isError &&
+      (g.use.name === 'Bash'
+        ? !!g.result.bashEditDiff
+        : g.use.name !== 'Read' && MEMORY_TOOLS.has(g.use.name))
+  );
+  return writes.length ? buildMemoryActivity(writes).touches : [];
 }
 
 /** How a tool call ended, and the chip class that says so. Pure and shared
