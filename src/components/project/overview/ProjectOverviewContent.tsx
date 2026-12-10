@@ -191,12 +191,14 @@ const LANDING_SESSIONS = 5;
 export function ProjectView({
   project,
   section,
+  historyFile,
   onNavigate,
   onToggleProjectSearch,
   onDeleteProject,
 }: {
   project: Project;
   section: ProjectSection;
+  historyFile?: string;
   onNavigate: (v: View) => void;
   onToggleProjectSearch: (anchor: HTMLElement) => void;
   onDeleteProject: (project: Project) => void;
@@ -1423,7 +1425,7 @@ export function ProjectView({
         />
       )}
 
-      {section === 'files' && <ProjectFilesSection project={project} />}
+      {section === 'files' && <ProjectFilesSection project={project} historyFile={historyFile} />}
 
       {section === 'config' && (
         <ProjectConfigView

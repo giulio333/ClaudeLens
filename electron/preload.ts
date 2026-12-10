@@ -91,6 +91,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     openFile: (root: string, rel: string) => ipcRenderer.invoke('vault:openFile', root, rel),
   },
   files: {
+    history: (hash: string, rel: string) => ipcRenderer.invoke('files:history', hash, rel),
     // The project file explorer: one directory level per call, one file as text.
     listDir: (root: string, rel: string) => ipcRenderer.invoke('files:listDir', root, rel),
     readText: (root: string, rel: string) => ipcRenderer.invoke('files:readText', root, rel),

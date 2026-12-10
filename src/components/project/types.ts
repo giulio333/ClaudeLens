@@ -37,7 +37,7 @@ export type View =
   | { type: 'project-mcp'; project: { hash: string; realPath: string } }
   | { type: 'project-tasks'; project: { hash: string; realPath: string } }
   | { type: 'project-config'; project: { hash: string; realPath: string } }
-  | { type: 'project-files'; project: { hash: string; realPath: string } }
+  | { type: 'project-files'; project: { hash: string; realPath: string }; historyFile?: string }
   | { type: 'project-plans'; project: { hash: string; realPath: string } }
   | { type: 'plan-detail'; project: { hash: string; realPath: string }; plan: Plan }
   | { type: 'project-workflows'; project: { hash: string; realPath: string } }
@@ -89,7 +89,8 @@ export type View =
       project: { hash: string; realPath: string };
       resumeSessionId?: string;
       attachJobId?: string;
-      from?: 'agents-live' | 'search' | 'memory-topic' | 'exchange';
+      from?: 'agents-live' | 'search' | 'memory-topic' | 'exchange' | 'project-files';
+      historyFile?: string;
       /** Scroll the Lens to the turn holding this message on open (a search hit).
        *  By uuid, never by position: the transcript reads through the SDK, which
        *  truncates at the compaction boundary, so a hit found on disk may have no

@@ -94,6 +94,8 @@ export function exitViewFor(v: TerminalView): View {
       return { type: 'search', query: v.searchQuery ?? '' };
     case 'memory-topic':
       return v.memoryTopic ? { type: 'memory-topic', ...v.memoryTopic } : sessions;
+    case 'project-files':
+      return { type: 'project-files', project: v.project, historyFile: v.historyFile };
     case 'exchange':
       // The exchange may sit in another project than the session: the entry
       // carries its own.

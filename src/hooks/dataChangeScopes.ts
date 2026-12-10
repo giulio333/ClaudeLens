@@ -20,6 +20,7 @@ export const SCOPE_KEYS = new Map<string, string[]>([
       'sessions:subagents',
       'sessions:subagentTranscript',
       'exchange:get',
+      'files:history',
     ],
   ],
   ['cost', ['cost:summary', 'cost:project']],

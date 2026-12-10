@@ -15,6 +15,7 @@ import {
 import type { FileRow } from './file-view';
 import { fileCategoryTint, fileExt } from './utils';
 import { DiffsOpenContext } from './diffs-open';
+import { FileHistoryOpener } from '../files/file-history-navigation';
 import { FilePageHead } from '../files/FilePageHead';
 import type { FileChangeSource, TouchedFile } from './utils';
 
@@ -148,6 +149,7 @@ function FileChange({ file, inFolder = false }: { file: TouchedFile; inFolder?: 
   const [full, setFull] = useState(false);
   const stat = changeStat(file.sources);
   const dir = shortDir(file.path);
+  const openHistory = useContext(FileHistoryOpener)?.(file.path);
   // A Bash change with no hunks still has a body: the note that says so.
   const hasBody = file.sources.some(s => s.kind === 'bash' || changeRows(s) !== null);
   return (
@@ -185,6 +187,11 @@ function FileChange({ file, inFolder = false }: { file: TouchedFile; inFolder?: 
             </span>
           )}
         </button>
+        {openHistory && (
+          <button type="button" className="cl-file-change-open" onClick={openHistory}>
+            History
+          </button>
+        )}
         {hasBody && (
           <button
             type="button"
@@ -231,11 +238,13 @@ function FileChange({ file, inFolder = false }: { file: TouchedFile; inFolder?: 
 export function FileChangePage({
   file,
   onOpenFile,
+  onOpenHistory,
 }: {
   file: TouchedFile;
   /** The file as it is on disk now, in the Files viewer. Unset for a file
    *  that is gone or that the host cannot open. */
   onOpenFile?: () => void;
+  onOpenHistory?: () => void;
 }) {
   const stat = changeStat(file.sources);
   const sep = Math.max(file.path.lastIndexOf('/'), file.path.lastIndexOf('\\'));
@@ -251,6 +260,11 @@ export function FileChangePage({
             {stat.added > 0 && <span className="is-add">+{stat.added}</span>}
             {stat.removed > 0 && <span className="is-del">−{stat.removed}</span>}
           </span>
+        )}
+        {onOpenHistory && (
+          <button type="button" className="cl-file-change-open" onClick={onOpenHistory}>
+            History
+          </button>
         )}
         {onOpenFile && (
           <button type="button" className="cl-file-change-open" onClick={onOpenFile}>
@@ -398,6 +412,7 @@ function ExpandGlyph() {
 /** Row of file chips: one icon per file read, tinted by file kind, with the
  *  file name on hover. */
 export function FileChipCluster({ files, max = 10 }: { files: TouchedFile[]; max?: number }) {
+  const historyOpenerFor = useContext(FileHistoryOpener);
   if (files.length === 0) return null;
   const shown = files.slice(0, max);
   const overflow = files.length - shown.length;
@@ -405,16 +420,31 @@ export function FileChipCluster({ files, max = 10 }: { files: TouchedFile[]; max
     <div className="cl-turn-files">
       {shown.map((f, i) => {
         const name = fileName(f.path);
-        return (
-          <span
-            key={i}
-            className="cl-file-chip"
-            style={{ '--ft': fileCategoryTint(f.ext) } as CSSProperties}
-            data-file={name}
-            aria-label={name}
-          >
+        const openHistory = historyOpenerFor?.(f.path);
+        const props = {
+          className: 'cl-file-chip',
+          style: { '--ft': fileCategoryTint(f.ext) } as CSSProperties,
+          'data-file': name,
+        };
+        const chip = (
+          <>
             <FileIcon ext={f.ext} />
             {f.ext && <span className="cl-file-chip-ext">{f.ext}</span>}
+          </>
+        );
+        return openHistory ? (
+          <button
+            key={i}
+            type="button"
+            {...props}
+            aria-label={`History for ${name}`}
+            onClick={openHistory}
+          >
+            {chip}
+          </button>
+        ) : (
+          <span key={i} {...props} aria-label={name}>
+            {chip}
           </span>
         );
       })}

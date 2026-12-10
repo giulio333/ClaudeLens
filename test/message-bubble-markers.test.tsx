@@ -15,7 +15,7 @@ import { StrictMode, useState } from 'react';
 import { cleanup, render, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AdvisorBadge, MessageBubble } from '../src/components/project/chat/MessageBubble';
-import { OpenMemoryHistoryTurn } from '../src/components/project/memory/memory-history-navigation';
+import { OpenFileHistoryTurn } from '../src/components/project/files/file-history-navigation';
 import { SessionDetailPanel } from '../src/components/project/shared/SessionDetailPanel';
 import {
   buildProcessedMessages,
@@ -189,9 +189,9 @@ describe('memory changes in the transcript', () => {
       const view = render(
         <StrictMode>
           <QueryClientProvider client={client}>
-            <OpenMemoryHistoryTurn.Provider value={openTurn}>
+            <OpenFileHistoryTurn.Provider value={openTurn}>
               <Session />
-            </OpenMemoryHistoryTurn.Provider>
+            </OpenFileHistoryTurn.Provider>
           </QueryClientProvider>
         </StrictMode>
       );

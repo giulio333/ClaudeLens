@@ -22,6 +22,7 @@ import {
   viewerKind,
 } from './file-viewer';
 import type { FileMark } from './session-marks';
+import { ProjectFileHistory } from './ProjectFileHistory';
 import { FilePageHead } from './FilePageHead';
 import { MemoryFileHistory } from '../memory/MemoryFileHistory';
 import { BrainIcon } from '../shared/BrainIcon';
@@ -315,25 +316,57 @@ export function FileViewer({
   root,
   rel,
   version = 0,
+  projectHash,
+  initialHistory = false,
+  beforeOpenHistoryTurn,
   mark,
   onClose,
 }: {
   root: string;
   rel: string;
   version?: number;
+  projectHash?: string;
+  initialHistory?: boolean;
+  beforeOpenHistoryTurn?: () => void;
   /** What the session on screen did to this file, said in the foot. */
   mark?: FileMark;
   /** Set where the page is an overlay: its ✕, in its own head. */
   onClose?: () => void;
 }) {
   const body = useBody(root, rel, version);
+  const [history, setHistory] = useState(initialHistory);
+  const showingHistory = history && !!projectHash;
   const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
   return (
     <VaultLinksProvider root={root}>
       <FilePage
         path={joinRoot(root, rel)}
         dir={dir ? joinRoot(root, dir) : root}
-        body={body}
+        body={
+          showingHistory && projectHash
+            ? {
+                content: (
+                  <ProjectFileHistory
+                    hash={projectHash}
+                    rel={rel}
+                    beforeOpenTurn={beforeOpenHistoryTurn}
+                  />
+                ),
+              }
+            : body
+        }
+        action={
+          projectHash && (
+            <button
+              type="button"
+              className="cl-file-change-open"
+              aria-pressed={showingHistory}
+              onClick={() => setHistory(value => !value)}
+            >
+              History
+            </button>
+          )
+        }
         note={mark ? MARK_NOTE[mark] : undefined}
         open={<OpenButton root={root} rel={rel} />}
         onClose={onClose}
@@ -455,6 +488,7 @@ function FilePage({
   note,
   diff,
   history,
+  action,
   open,
   onClose,
 }: {
@@ -465,6 +499,7 @@ function FilePage({
   note?: string;
   diff?: ReactNode;
   history?: ReactNode;
+  action?: ReactNode;
   open?: ReactNode;
   onClose?: () => void;
 }) {
@@ -497,6 +532,7 @@ function FilePage({
         {!diffActive && body.text !== undefined && (
           <PageCopyButton text={body.text} label={body.copyLabel} />
         )}
+        {action}
         {open}
         {onClose && (
           <>

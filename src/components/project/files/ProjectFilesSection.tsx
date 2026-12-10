@@ -42,9 +42,15 @@ export function RefreshFilesButton({ root }: { root: string }) {
  * the right, drawn by what it is (see `FileViewer`). The Plugins page's split,
  * under the project hero like every other section.
  */
-export function ProjectFilesSection({ project }: { project: { hash: string; realPath: string } }) {
+export function ProjectFilesSection({
+  project,
+  historyFile,
+}: {
+  project: { hash: string; realPath: string };
+  historyFile?: string;
+}) {
   const root = project.realPath;
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(historyFile ?? null);
   return (
     <section className="cl-section cl-files-section">
       <div className="cl-files-split">
@@ -59,7 +65,13 @@ export function ProjectFilesSection({ project }: { project: { hash: string; real
         </aside>
         <div className="cl-files-pane">
           {selected ? (
-            <FileViewer key={selected} root={root} rel={selected} />
+            <FileViewer
+              key={selected}
+              root={root}
+              rel={selected}
+              projectHash={project.hash}
+              initialHistory={selected === historyFile}
+            />
           ) : (
             <div className="cl-files-empty">Pick a file to read it.</div>
           )}

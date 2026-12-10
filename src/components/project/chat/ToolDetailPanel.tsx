@@ -17,6 +17,7 @@ import { CommandBlock, CommandOutput, CommandSheet, TerminalPage } from './Comma
 import { FileSheet, FileToolPage } from './FileWindow';
 import { FileChangeDiffs, FileChangePage } from './FileChangesStrip';
 import { changeRows, hasFileWindow } from './file-view';
+import { FileHistoryOpener } from '../files/file-history-navigation';
 import { MemoryFileViewer } from '../files/FileViewer';
 import { ownsToolBody, ownsOutputHead, isShellOutput } from './shell';
 import {
@@ -935,11 +936,13 @@ export function ToolDetailPanel({
   chromeless,
   projectHash = null,
   projectRoot,
+  historyOpenerFor,
 }: {
   group: ToolGroup;
   onBack: () => void;
   projectHash?: string | null;
   projectRoot?: string;
+  historyOpenerFor?: (path: string) => (() => void) | undefined;
   /** Mounted inside a frame whose own top bar carries the tool's crumb and the
    *  way back (`TerminalMissionControl`, `ChatView`): the panel then draws no
    *  breadcrumb of its own, which is what put two "Back" one under the other. */
@@ -962,6 +965,8 @@ export function ToolDetailPanel({
   const isMemory = isMemoryFile(use.input as Record<string, unknown>);
   const name = use.name;
   const input = use.input as Record<string, unknown>;
+  const path = toolFilePath(name, input);
+  const openHistory = path ? historyOpenerFor?.(path) : undefined;
   const isAgent = name === 'Agent' || name === 'Task';
   // A web call's subject is the source it went to, not the tool that went there
   // — the same title the Mission Control row carries.
@@ -979,9 +984,11 @@ export function ToolDetailPanel({
     if (ownsToolBody(name)) return <TerminalPage input={input} result={result} />;
     if (name === 'Edit' || name === 'MultiEdit') {
       const [file] = touchedFiles([group]);
-      if (file && file.action !== 'read') return <FileChangePage file={file} />;
+      if (file && file.action !== 'read')
+        return <FileChangePage file={file} onOpenHistory={openHistory} />;
     }
-    if (hasFileWindow(name)) return <FileToolPage name={name} input={input} result={result} />;
+    if (hasFileWindow(name))
+      return <FileToolPage name={name} input={input} result={result} onOpenHistory={openHistory} />;
   }
   const detailTitle = isAgent
     ? (input.description as string | undefined) || 'Agent dispatch'
@@ -999,62 +1006,64 @@ export function ToolDetailPanel({
             : 'Tool execution';
 
   return (
-    <ToolDetailShell
-      icon={icon}
-      name={name}
-      title={detailTitle}
-      subtitle={detailSubtitle}
-      result={result}
-      isMemory={isMemory}
-      onBack={onBack}
-      variant={isAgent ? 'agent' : 'default'}
-      noHero={isAgent}
-      noBar={isAgent || chromeless}
-    >
-      {isAgent ? (
-        <AgentDetailBody
-          name={name}
-          input={input}
-          result={result}
-          onBack={onBack}
-          chromeless={chromeless}
-        />
-      ) : (
-        <div className="cl-tool-detail-grid">
-          {ownsToolBody(name) ? (
-            // One panel: the command and what it printed are one reading unit.
-            <section
-              className={`cl-tool-detail-panel is-window ${result?.isError ? 'is-error' : ''}`}
-            >
-              <CommandSheet input={input} result={result} showCommand showDescription />
-            </section>
-          ) : hasFileWindow(name) ? (
-            // Same for a file: the editor window carries input and result.
-            <section
-              className={`cl-tool-detail-panel is-window ${result?.isError ? 'is-error' : ''}`}
-            >
-              <FileSheet name={name} input={input} result={result} />
-            </section>
-          ) : (
-            <>
-              <section className="cl-tool-detail-panel">
-                <SectionLabel label="Input" />
-                <ToolInput name={name} input={input} />
+    <FileHistoryOpener.Provider value={historyOpenerFor ?? null}>
+      <ToolDetailShell
+        icon={icon}
+        name={name}
+        title={detailTitle}
+        subtitle={detailSubtitle}
+        result={result}
+        isMemory={isMemory}
+        onBack={onBack}
+        variant={isAgent ? 'agent' : 'default'}
+        noHero={isAgent}
+        noBar={isAgent || chromeless}
+      >
+        {isAgent ? (
+          <AgentDetailBody
+            name={name}
+            input={input}
+            result={result}
+            onBack={onBack}
+            chromeless={chromeless}
+          />
+        ) : (
+          <div className="cl-tool-detail-grid">
+            {ownsToolBody(name) ? (
+              // One panel: the command and what it printed are one reading unit.
+              <section
+                className={`cl-tool-detail-panel is-window ${result?.isError ? 'is-error' : ''}`}
+              >
+                <CommandSheet input={input} result={result} showCommand showDescription />
               </section>
+            ) : hasFileWindow(name) ? (
+              // Same for a file: the editor window carries input and result.
+              <section
+                className={`cl-tool-detail-panel is-window ${result?.isError ? 'is-error' : ''}`}
+              >
+                <FileSheet name={name} input={input} result={result} />
+              </section>
+            ) : (
+              <>
+                <section className="cl-tool-detail-panel">
+                  <SectionLabel label="Input" />
+                  <ToolInput name={name} input={input} />
+                </section>
 
-              <section className={`cl-tool-detail-panel ${result?.isError ? 'is-error' : ''}`}>
-                {(!ownsOutputHead(name) || result?.isError) && (
-                  <SectionLabel
-                    label={result?.isError ? 'Error' : 'Output'}
-                    meta={result ? `${result.content.split('\n').length} lines` : undefined}
-                  />
-                )}
-                <ToolOutput name={name} result={result} />
-              </section>
-            </>
-          )}
-        </div>
-      )}
-    </ToolDetailShell>
+                <section className={`cl-tool-detail-panel ${result?.isError ? 'is-error' : ''}`}>
+                  {(!ownsOutputHead(name) || result?.isError) && (
+                    <SectionLabel
+                      label={result?.isError ? 'Error' : 'Output'}
+                      meta={result ? `${result.content.split('\n').length} lines` : undefined}
+                    />
+                  )}
+                  <ToolOutput name={name} result={result} />
+                </section>
+              </>
+            )}
+          </div>
+        )}
+      </ToolDetailShell>
+    </FileHistoryOpener.Provider>
   );
 }

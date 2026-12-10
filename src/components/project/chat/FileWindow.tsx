@@ -373,10 +373,12 @@ export function FileToolPage({
   name,
   input,
   result,
+  onOpenHistory,
 }: {
   name: string;
   input: Record<string, unknown>;
   result: ToolGroup['result'];
+  onOpenHistory?: () => void;
 }) {
   const kind: FileKind =
     name === 'Read' || name === 'Write' ? name : name === EXIT_PLAN_TOOL ? 'Plan' : 'Edit';
@@ -398,6 +400,11 @@ export function FileToolPage({
         sub={dir ? homeRelativePath(dir) : undefined}
         subTitle={sheet.path}
       >
+        {onOpenHistory && (
+          <button type="button" className="cl-file-change-open" onClick={onOpenHistory}>
+            History
+          </button>
+        )}
         {preview && <ReadingSwitch doc={preview.on} onChange={setAsDocument} />}
         {sheet.copyText && <PageCopyButton text={sheet.copyText} label={sheet.copyLabel} />}
       </PageHead>

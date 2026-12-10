@@ -70,7 +70,7 @@ import {
 } from '../components/project/terminal/terminal-instances';
 // ─── Memory
 import { MemoryTopicView } from '../components/project/memory/MemoryTopicView';
-import { OpenMemoryHistoryTurn } from '../components/project/memory/memory-history-navigation';
+import { OpenFileHistoryTurn } from '../components/project/files/file-history-navigation';
 import { PlanDetailView } from '../components/project/plans/PlanDetailView';
 import { WorkflowRunDetailView } from '../components/project/workflows/WorkflowRunDetailView';
 import { TeamDetailView } from '../components/project/teams/TeamDetailView';
@@ -473,6 +473,7 @@ export default function ProjectOverview() {
         from: inst.view.from,
         searchQuery: inst.view.searchQuery,
         memoryTopic: inst.view.memoryTopic,
+        historyFile: inst.view.historyFile,
         exchange: inst.view.exchange,
       }),
     [setView, realProject]
@@ -1051,6 +1052,7 @@ export default function ProjectOverview() {
                     key={selected.hash}
                     project={selected}
                     section={sectionFromView(view)}
+                    historyFile={view.type === 'project-files' ? view.historyFile : undefined}
                     onNavigate={setView}
                     onToggleProjectSearch={toggleProjectSearch}
                     onDeleteProject={setProjectToDelete}
@@ -1126,8 +1128,8 @@ export default function ProjectOverview() {
   // parked session).
   return (
     <TabAttentionProvider instances={instances} currentId={currentId}>
-      <OpenMemoryHistoryTurn.Provider
-        value={(hash, session, messageUuid) => {
+      <OpenFileHistoryTurn.Provider
+        value={(hash, session, messageUuid, rel) => {
           const project = selected?.hash === hash ? selected : projects?.find(p => p.hash === hash);
           if (!project) return;
           setSelected(project);
@@ -1140,7 +1142,8 @@ export default function ProjectOverview() {
             type: 'terminal',
             project,
             resumeSessionId: session.filename.replace(/\.jsonl$/, ''),
-            from: memoryTopic ? 'memory-topic' : undefined,
+            from: memoryTopic ? 'memory-topic' : rel ? 'project-files' : undefined,
+            historyFile: rel,
             memoryTopic,
             focusMessageUuid: messageUuid,
           });
@@ -1148,7 +1151,7 @@ export default function ProjectOverview() {
       >
         {editorial}
         {terminals}
-      </OpenMemoryHistoryTurn.Provider>
+      </OpenFileHistoryTurn.Provider>
       <StatusMirror instances={instances} onRestore={restoreInstance} />
     </TabAttentionProvider>
   );

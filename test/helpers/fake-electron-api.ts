@@ -23,6 +23,7 @@
 // cast in `installFakeElectronAPI` is the one place that concession is made.
 
 import { vi } from 'vitest';
+import type { FileHistory } from '../../electron/modules/file-history';
 import type { AiModelPrice, InsightResult } from '../../electron/shared/ai-settings';
 import type {
   PromptTemplate,
@@ -371,6 +372,9 @@ export function createFakeElectronAPI(channels: FakeChannels) {
   // The project file explorer. An empty tree and a missing file are the honest
   // defaults: a test that wants a listing or a file scripts it.
   const files = {
+    history: vi.fn(async (_hash: string, _rel: string) =>
+      ok<FileHistory>({ sessions: [], unreadable: 0 })
+    ),
     listDir: vi.fn(async (_root: string, _rel: string) =>
       ok<ProjectDirListing>({ entries: [], truncated: false })
     ),

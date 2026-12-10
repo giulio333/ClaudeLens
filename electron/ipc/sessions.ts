@@ -6,6 +6,7 @@ import os from 'os';
 import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 
 import { getSessionList } from '../modules/cost-tracker';
+import { readProjectFileHistory } from '../modules/file-history';
 import { readChatSessionViaSdk, readSubagentTranscriptViaSdk } from '../modules/session-reader';
 import { readSessionSubagentsViaSdk } from '../modules/subagents-reader';
 import { searchSessions, type SearchRequest } from '../modules/session-search';
@@ -144,6 +145,12 @@ export function registerSessionsIpc(): void {
     const projectPath = projectDir(hash);
     const sessions = await getSessionList(projectPath);
     return sessions;
+  });
+
+  handleIpc('files:history', async (hash: string, rel: string) => {
+    const { projectDir, cwd } = sessionSource(hash);
+    if (!projectDir || !cwd || typeof rel !== 'string') throw new Error('Missing project or file');
+    return readProjectFileHistory(projectDir, cwd, rel);
   });
 
   handleIpc('sessions:getChat', async (hash: string, filename: string) => {

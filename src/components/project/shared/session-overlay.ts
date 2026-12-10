@@ -13,7 +13,7 @@ export type SessionOverlay =
   | { kind: 'skill-def'; skill: Skill }
   | { kind: 'agent-def'; agent: Agent }
   | { kind: 'team'; teamName: string }
-  | { kind: 'file'; rel: string }
+  | { kind: 'file'; rel: string; history?: boolean }
   /** A memory topic, on the Files page. `fallback` is the operation that opens
    *  instead when the topic is no longer there to read. */
   | { kind: 'memory'; path: string; fallback?: ToolGroup };

@@ -179,6 +179,22 @@ describe('the Lens, fed from disk', () => {
     expect(screen.getByText('a.ts')).toBeTruthy();
   });
 
+  it('reveals a folded tool-only turn when opened by transcript UUID', async () => {
+    mount(
+      <ChatView
+        embedded
+        project={PROJECT}
+        session={sessionSummary()}
+        onBack={vi.fn()}
+        onOpenTool={vi.fn()}
+        focusMessageUuid="a2"
+      />
+    );
+    await screen.findByText('a.ts');
+    expect(screen.getByRole('button', { name: 'Full' }).classList.contains('on')).toBe(true);
+    expect(screen.queryByText('This turn is unavailable in the loaded transcript.')).toBeNull();
+  });
+
   it('hands a skill run to the host frame', async () => {
     const onOpenTool = vi.fn();
     mount(
