@@ -23656,6 +23656,52 @@ select.cl-opt-input {
   outline: 2px solid var(--cl-accent);
   outline-offset: 2px;
 }
+.cl-memory-history {
+  min-width: 0;
+  margin-block: 24px;
+  border-top: 1px solid var(--cl-line-soft);
+  color: var(--cl-ink-3);
+  font-size: 13px;
+}
+.cl-fview-body > .cl-memory-history {
+  width: 100%;
+  max-width: calc(var(--cl-read-measure, 95ch) + 80px);
+  margin-inline: auto;
+  padding-inline: clamp(14px, 4%, 40px);
+}
+.cl-memory-history summary {
+  padding-block: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--cl-ink);
+}
+.cl-memory-history summary:focus-visible {
+  outline: 2px solid var(--cl-accent);
+  outline-offset: 2px;
+}
+.cl-memory-history-content > ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cl-memory-history-content > ol > li {
+  padding-block: 12px;
+  border-top: 1px solid var(--cl-line-soft);
+}
+.cl-memory-history-entry {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.cl-memory-history-entry strong {
+  color: var(--cl-ink);
+}
+.cl-memory-history-entry time {
+  display: block;
+  font-size: 12px;
+}
 .cl-memory-doc-details .cl-fview-fm-props,
 .cl-memory-doc-details .cl-fview-fm-raw {
   padding-block-start: 0;

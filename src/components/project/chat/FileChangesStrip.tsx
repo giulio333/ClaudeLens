@@ -15,7 +15,7 @@ import {
 import type { FileRow } from './file-view';
 import { fileCategoryTint, fileExt } from './utils';
 import { DiffsOpenContext } from './diffs-open';
-import { FilePageHead } from '../files/FileViewer';
+import { FilePageHead } from '../files/FilePageHead';
 import type { FileChangeSource, TouchedFile } from './utils';
 
 /** Rows drawn before a change folds. A created file is its whole content, so

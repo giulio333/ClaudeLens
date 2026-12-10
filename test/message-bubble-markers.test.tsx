@@ -10,11 +10,12 @@
 //    because the only signal for it (`isSkill`) is set from a transcript row
 //    the SDK read drops.
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { StrictMode, useState } from 'react';
 import { cleanup, render, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AdvisorBadge, MessageBubble } from '../src/components/project/chat/MessageBubble';
+import { OpenMemoryHistoryTurn } from '../src/components/project/memory/memory-history-navigation';
 import { SessionDetailPanel } from '../src/components/project/shared/SessionDetailPanel';
 import {
   buildProcessedMessages,
@@ -23,7 +24,7 @@ import {
 } from '../src/components/project/chat/utils';
 import type { ChatDetailsFilter, ToolGroup } from '../src/components/project/chat/utils';
 import type { AdvisorConsult, ChatMessage, SentMessage } from '../src/types';
-import { installFakeElectronAPI, ok } from './helpers/fake-electron-api';
+import { installFakeElectronAPI, ok, sessionSummary } from './helpers/fake-electron-api';
 
 afterEach(cleanup);
 
@@ -98,6 +99,68 @@ describe('memory changes in the transcript', () => {
     expect(describeTurn(processed, 'minimal').toolsOnly).toBe(false);
 
     const bridge = installFakeElectronAPI();
+    const session = sessionSummary({ customTitle: 'Reporting session' });
+    const overwriteSession = sessionSummary({
+      filename: 'bbbbbbbb-1111-2222-3333-444444444444.jsonl',
+      customTitle: 'Overwrite session',
+    });
+    const openTurn = vi.fn();
+    bridge.api.sessions.listByProject.mockResolvedValue(ok([session, overwriteSession]));
+    bridge.api.sessions.getChat.mockImplementation(async (_hash, filename) =>
+      ok(
+        filename === session.filename
+          ? [assistant, result]
+          : [
+              {
+                ...assistant,
+                uuid: 'memory-overwrite',
+                content: [
+                  {
+                    type: 'tool_use',
+                    id: 'memory-edit',
+                    name: 'Write',
+                    input: { file_path: file, content: 'Overwritten' },
+                  },
+                  {
+                    type: 'tool_use',
+                    id: 'nested-edit',
+                    name: 'Edit',
+                    input: { file_path: file.replace('/memory/', '/memory/nested/') },
+                  },
+                  {
+                    type: 'tool_use',
+                    id: 'failed-edit',
+                    name: 'Edit',
+                    input: { file_path: file },
+                  },
+                ],
+              },
+              {
+                ...result,
+                content: [
+                  {
+                    type: 'tool_result',
+                    toolUseId: 'memory-edit',
+                    content: 'Updated',
+                    isError: false,
+                  },
+                  {
+                    type: 'tool_result',
+                    toolUseId: 'nested-edit',
+                    content: 'Updated',
+                    isError: false,
+                  },
+                  {
+                    type: 'tool_result',
+                    toolUseId: 'failed-edit',
+                    content: 'Failed',
+                    isError: true,
+                  },
+                ],
+              },
+            ]
+      )
+    );
     const memory = await bridge.api.memory.getProject('example');
     bridge.api.memory.getProject.mockResolvedValue(
       ok({
@@ -126,7 +189,9 @@ describe('memory changes in the transcript', () => {
       const view = render(
         <StrictMode>
           <QueryClientProvider client={client}>
-            <Session />
+            <OpenMemoryHistoryTurn.Provider value={openTurn}>
+              <Session />
+            </OpenMemoryHistoryTurn.Provider>
           </QueryClientProvider>
         </StrictMode>
       );
@@ -140,6 +205,19 @@ describe('memory changes in the transcript', () => {
       fireEvent.click(view.getByRole('button', { name: 'Diff' }));
       expect(view.getByText('Monthly reports')).toBeTruthy();
       expect(view.getByText('Weekly reports')).toBeTruthy();
+      expect(bridge.api.sessions.getChat).not.toHaveBeenCalled();
+      const history = view.getByText('History').closest('details')!;
+      history.open = true;
+      fireEvent(history, new Event('toggle'));
+      expect(await view.findByText('Reporting session')).toBeTruthy();
+      expect(view.getByText('Overwrite session')).toBeTruthy();
+      expect(view.getByText('No diff was recorded.')).toBeTruthy();
+      const diff = view.getByText('Diff', { selector: 'summary' }).closest('details')!;
+      diff.open = true;
+      fireEvent(diff, new Event('toggle'));
+      expect(view.getAllByText('Monthly reports')).toHaveLength(2);
+      fireEvent.click(view.getAllByRole('button', { name: 'Open transcript' })[0]);
+      expect(openTurn).toHaveBeenCalledWith('example', session, 'memory-update');
     } finally {
       cleanup();
       client.clear();

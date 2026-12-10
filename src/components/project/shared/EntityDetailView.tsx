@@ -98,6 +98,8 @@ export type EntityConfig = {
   emptyMessage?: string;
   /** Nota opzionale in fondo al body (es. plan: stored globally · read-only). */
   footerNote?: ReactNode;
+  /** Content below the document in view mode, in the main reading column. */
+  afterBody?: ReactNode;
 
   /**
    * Slot extra in **view mode**, reso in fondo alla sezione body (dopo le
@@ -322,6 +324,8 @@ function ViewManifesto({ config }: { config: EntityConfig }) {
               </p>
             )}
           </div>
+
+          {config.afterBody}
 
           {config.footerNote && (
             <p style={{ marginTop: 24, fontSize: 11, lineHeight: 1.5, color: 'var(--cl-ink-3)' }}>

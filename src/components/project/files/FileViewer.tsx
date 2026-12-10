@@ -12,7 +12,6 @@ import { fileExt, MEMORY_TYPE_TINT } from '../chat/utils';
 import type { MemoryType } from '../chat/utils';
 import { matchesMemorySnapshot, readFrontmatter } from './frontmatter';
 import type { DocFrontmatter, DocProperty } from './frontmatter';
-import { homeRelativePath } from '../shared/projectName';
 import {
   fmtBytes,
   HIGHLIGHT_MAX_LINES,
@@ -23,9 +22,10 @@ import {
   viewerKind,
 } from './file-viewer';
 import type { FileMark } from './session-marks';
-import { FileKindIcon } from './FileKindIcon';
+import { FilePageHead } from './FilePageHead';
+import { MemoryFileHistory } from '../memory/MemoryFileHistory';
 import { BrainIcon } from '../shared/BrainIcon';
-import { PageButton, PageCopyButton, PageHead, ReadingSwitch } from '../shared/PageHead';
+import { PageButton, PageCopyButton, ReadingSwitch } from '../shared/PageHead';
 
 const MARK_NOTE: Record<FileMark, string> = {
   read: 'read in this session',
@@ -358,6 +358,7 @@ export function MemoryFileViewer({
   fallback,
   change,
   onClose,
+  beforeOpenHistoryTurn,
 }: {
   path: string;
   projectHash: string | null;
@@ -365,6 +366,7 @@ export function MemoryFileViewer({
   /** Drawn instead of the page when the topic is not there to read. */
   fallback?: ReactNode;
   change?: { snapshot?: string; diff?: ReactNode };
+  beforeOpenHistoryTurn?: () => void;
   onClose?: () => void;
 }) {
   const remote = useRemoteOrigin();
@@ -411,6 +413,16 @@ export function MemoryFileViewer({
       memory
       note={note}
       diff={text !== null ? change?.diff : undefined}
+      history={
+        !remote && projectHash && source ? (
+          <MemoryFileHistory
+            key={path}
+            hash={projectHash}
+            target={{ path }}
+            beforeOpenTurn={beforeOpenHistoryTurn ?? onClose}
+          />
+        ) : undefined
+      }
       open={showCurrent ? <OpenButton root={dir} rel={fileName(path)} /> : undefined}
       onClose={onClose}
     />
@@ -442,6 +454,7 @@ function FilePage({
   memory,
   note,
   diff,
+  history,
   open,
   onClose,
 }: {
@@ -451,6 +464,7 @@ function FilePage({
   memory?: boolean;
   note?: string;
   diff?: ReactNode;
+  history?: ReactNode;
   open?: ReactNode;
   onClose?: () => void;
 }) {
@@ -495,37 +509,15 @@ function FilePage({
           </>
         )}
       </FilePageHead>
-      <div className="cl-fview-body">{diffActive ? diff : body.content}</div>
+      <div className="cl-fview-body">
+        {diffActive ? diff : body.content}
+        {history}
+      </div>
       {diffActive ? (
         <footer className="cl-fview-foot">recorded change</footer>
       ) : (
         facts.length > 0 && <footer className="cl-fview-foot">{facts.join(' · ')}</footer>
       )}
     </div>
-  );
-}
-
-/** The head of a page about one file — a project file, a memory topic, a
- *  session's change to a file: the shared `PageHead`, named by the file. */
-export function FilePageHead({
-  path,
-  dir,
-  icon,
-  children,
-}: {
-  path: string;
-  dir: string;
-  icon?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <PageHead
-      icon={icon || <FileKindIcon ext={fileExt(path)} />}
-      name={fileName(path)}
-      sub={homeRelativePath(dir)}
-      subTitle={path}
-    >
-      {children}
-    </PageHead>
   );
 }

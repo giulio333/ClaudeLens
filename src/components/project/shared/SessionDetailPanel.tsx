@@ -106,6 +106,7 @@ export function SessionDetailPanel({
           path={overlay.path}
           projectHash={project.hash}
           projectRoot={project.realPath}
+          beforeOpenHistoryTurn={onClose}
           fallback={
             overlay.fallback && (
               <ToolDetailPanel group={overlay.fallback} onBack={onClose} chromeless />

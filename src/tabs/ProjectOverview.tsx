@@ -70,6 +70,7 @@ import {
 } from '../components/project/terminal/terminal-instances';
 // ─── Memory
 import { MemoryTopicView } from '../components/project/memory/MemoryTopicView';
+import { OpenMemoryHistoryTurn } from '../components/project/memory/memory-history-navigation';
 import { PlanDetailView } from '../components/project/plans/PlanDetailView';
 import { WorkflowRunDetailView } from '../components/project/workflows/WorkflowRunDetailView';
 import { TeamDetailView } from '../components/project/teams/TeamDetailView';
@@ -784,6 +785,7 @@ export default function ProjectOverview() {
             topic={view.topic}
             content={view.content}
             hash={view.hash}
+            projectRoot={selected?.hash === view.hash ? selected.realPath : undefined}
             onBack={() =>
               selected ? setView({ type: 'project-memory', project: selected }) : goGlobal()
             }
@@ -1124,8 +1126,29 @@ export default function ProjectOverview() {
   // parked session).
   return (
     <TabAttentionProvider instances={instances} currentId={currentId}>
-      {editorial}
-      {terminals}
+      <OpenMemoryHistoryTurn.Provider
+        value={(hash, session, messageUuid) => {
+          const project = selected?.hash === hash ? selected : projects?.find(p => p.hash === hash);
+          if (!project) return;
+          setSelected(project);
+          setScope('project');
+          const memoryTopic =
+            view.type === 'memory-topic'
+              ? { topic: view.topic, content: view.content, hash: view.hash }
+              : undefined;
+          setView({
+            type: 'terminal',
+            project,
+            resumeSessionId: session.filename.replace(/\.jsonl$/, ''),
+            from: memoryTopic ? 'memory-topic' : undefined,
+            memoryTopic,
+            focusMessageUuid: messageUuid,
+          });
+        }}
+      >
+        {editorial}
+        {terminals}
+      </OpenMemoryHistoryTurn.Provider>
       <StatusMirror instances={instances} onRestore={restoreInstance} />
     </TabAttentionProvider>
   );
