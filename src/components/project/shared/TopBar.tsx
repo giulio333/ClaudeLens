@@ -70,7 +70,11 @@ export function TopBar({
               {c.label}
             </button>
           ) : (
-            <span className="font-mono truncate min-w-0" style={crumbStyle(c.accent)}>
+            <span
+              title={c.title}
+              className="font-mono truncate min-w-0"
+              style={crumbStyle(c.accent)}
+            >
               {c.label}
             </span>
           )}

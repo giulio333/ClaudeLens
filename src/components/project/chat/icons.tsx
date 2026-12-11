@@ -1,6 +1,16 @@
 // Small inline SVG glyphs used across the chat surface (control pill, dock
 // sheets). Stroke uses `currentColor` so they follow the surrounding text color.
 
+export function DotsGlyph() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <circle cx="3" cy="8" r="1.35" />
+      <circle cx="8" cy="8" r="1.35" />
+      <circle cx="13" cy="8" r="1.35" />
+    </svg>
+  );
+}
+
 export function TrashGlyph() {
   return (
     <svg
@@ -15,25 +25,6 @@ export function TrashGlyph() {
       aria-hidden
     >
       <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-    </svg>
-  );
-}
-
-/** A diff: two rows, one added, one removed. */
-export function DiffGlyph() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M12 5v6M9 8h6M4 14h16M9 19h6" />
     </svg>
   );
 }

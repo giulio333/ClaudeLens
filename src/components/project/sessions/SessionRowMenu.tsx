@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { TrashGlyph } from '../chat/icons';
+import { DotsGlyph, TrashGlyph } from '../chat/icons';
 import { PinIcon } from '../shared/SearchPopover';
 
 // Every per-row action of a session lives behind one "…" trigger. They used to
@@ -198,16 +198,6 @@ function SessionActionsMenu({
       </button>
     </div>,
     document.body
-  );
-}
-
-function DotsGlyph() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
-      <circle cx="3" cy="8" r="1.35" />
-      <circle cx="8" cy="8" r="1.35" />
-      <circle cx="13" cy="8" r="1.35" />
-    </svg>
   );
 }
 

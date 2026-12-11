@@ -1,0 +1,124 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { usePinnedSessions } from '../../../hooks/usePinnedSessions';
+import { useSessionTags } from '../../../hooks/useSessionTags';
+import { PinIcon } from '../shared/SearchPopover';
+import { ManagedTagChip } from '../sessions/ManagedTagChip';
+import { TagGlyph } from '../sessions/SessionRowMenu';
+import { TagPicker } from '../sessions/TagPicker';
+
+export function SessionHeaderMenu({
+  projectHash,
+  filename,
+}: {
+  projectHash: string;
+  filename: string;
+}) {
+  const { tags, tagsForSession, toggleTagOnSession, removeTagFromSession, renameTag, deleteTag } =
+    useSessionTags(projectHash);
+  const sessionTags = tagsForSession(filename);
+  const { isPinned, togglePin } = usePinnedSessions();
+  const pinned = isPinned(projectHash, filename);
+  const [open, setOpen] = useState(false);
+  const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    function dismissOutside(event: MouseEvent) {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
+    }
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    }
+    document.addEventListener('mousedown', dismissOutside);
+    document.addEventListener('keydown', dismissOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', dismissOutside);
+      document.removeEventListener('keydown', dismissOnEscape);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        ref={triggerRef}
+        type="button"
+        className="cl-session-header-trigger"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        onClick={() => setOpen(value => !value)}
+      >
+        Session
+        <span className="cl-session-header-chevron" aria-hidden />
+      </button>
+      {open && (
+        <div
+          id={panelId}
+          className="cl-menu cl-session-header-menu"
+          role="group"
+          aria-label="Session actions"
+        >
+          <button
+            type="button"
+            className="cl-menu-item"
+            onClick={() => {
+              const anchor = triggerRef.current?.getBoundingClientRect();
+              if (!anchor) return;
+              setOpen(false);
+              setPickerAnchor(anchor);
+            }}
+          >
+            <span className="ic">
+              <TagGlyph />
+            </span>
+            Add tag…
+          </button>
+          <button
+            type="button"
+            className="cl-menu-item"
+            onClick={() => {
+              togglePin(projectHash, filename);
+              setOpen(false);
+              triggerRef.current?.focus();
+            }}
+          >
+            <span className="ic">
+              <PinIcon filled={pinned} />
+            </span>
+            {pinned ? 'Unpin session' : 'Pin session'}
+          </button>
+          {sessionTags.length > 0 && (
+            <div className="cl-session-header-tags" role="group" aria-label="Assigned tags">
+              {sessionTags.map(name => (
+                <ManagedTagChip
+                  key={name}
+                  name={name}
+                  onRemoveFromItem={() => removeTagFromSession(filename, name)}
+                  removeLabel="Remove from this session"
+                  onRename={renameTag}
+                  onDelete={() => deleteTag(name)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {pickerAnchor && (
+        <TagPicker
+          anchorRect={pickerAnchor}
+          allTags={tags}
+          selected={sessionTags}
+          onToggle={name => toggleTagOnSession(filename, name)}
+          onClose={() => {
+            setPickerAnchor(null);
+            triggerRef.current?.focus();
+          }}
+        />
+      )}
+    </div>
+  );
+}

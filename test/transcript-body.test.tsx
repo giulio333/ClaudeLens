@@ -9,7 +9,7 @@
 
 import { StrictMode, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeContext } from '../src/hooks/useTheme';
 import { ChatView } from '../src/components/project/chat/ChatView';
@@ -166,6 +166,79 @@ function mount(node: ReactNode) {
 const spend = () => screen.getByLabelText('Session spend detail').textContent;
 
 describe('the Lens, fed from disk', () => {
+  it('keeps Copy direct and opens export for the message chosen in its menu', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal(
+      'navigator',
+      new Proxy(navigator, {
+        get: (target, key) => (key === 'clipboard' ? { writeText } : Reflect.get(target, key)),
+      })
+    );
+    mount(<ChatView project={PROJECT} session={sessionSummary()} onBack={vi.fn()} />);
+    const prompt = await screen.findByText('Fix the import.');
+    const turn = within(prompt.closest('article')!);
+    fireEvent.click(turn.getByRole('button', { name: 'Copy message as markdown' }));
+    expect(writeText).toHaveBeenCalledWith('Fix the import.');
+    expect(screen.queryByRole('button', { name: 'Export this message' })).toBeNull();
+
+    const actions = turn.getByRole('button', { name: 'Message actions' });
+    fireEvent.click(actions);
+    const exportAction = screen.getByRole('button', { name: 'Export this message' });
+    expect(document.activeElement).toBe(exportAction);
+    fireEvent.keyDown(exportAction, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Export this message' })).toBeNull();
+    expect(document.activeElement).toBe(actions);
+
+    fireEvent.click(actions);
+    fireEvent.click(screen.getByRole('button', { name: 'Export this message' }));
+    expect(screen.getByText('Exporting 1 selected turn')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Markdown' })).toBeTruthy();
+    expect(actions.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('groups pin and tag actions in the Session menu', async () => {
+    mount(<ChatView project={PROJECT} session={sessionSummary()} onBack={vi.fn()} />);
+    await screen.findByText('Updated');
+
+    const trigger = screen.getByRole('button', { name: 'Session' });
+    expect(screen.queryByRole('button', { name: 'Pin session' })).toBeNull();
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('button', { name: 'Pin session' }));
+    fireEvent.click(trigger);
+    expect(screen.getByRole('button', { name: 'Unpin session' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add tag…' }));
+    const input = screen.getByPlaceholderText('Find or create a tag…');
+    fireEvent.change(input, { target: { value: 'release' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    fireEvent.click(trigger);
+    const chip = screen.getByTitle('Manage #release');
+    fireEvent.click(chip);
+    const remove = screen.getByRole('button', { name: 'Remove from this session' });
+    fireEvent.mouseDown(remove);
+    fireEvent.click(remove);
+    expect(screen.queryByTitle('Manage #release')).toBeNull();
+
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('lets the reader switch views even from a tool detail', async () => {
+    mount(<ChatView project={PROJECT} session={sessionSummary()} onBack={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Skill tool — expand details' }));
+    fireEvent.click(screen.getByRole('button', { name: /View output/ }));
+    expect(screen.getByRole('button', { name: 'Back to chat' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Timeline' }));
+    expect(screen.queryByRole('button', { name: 'Back to chat' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Timeline' }).getAttribute('aria-pressed')).toBe(
+      'true'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+    expect(screen.getByText('Updated')).toBeTruthy();
+  });
+
   it('folds a tool-only Edit into the turn before it, with its diff at the foot', async () => {
     mount(
       <ChatView
@@ -180,6 +253,24 @@ describe('the Lens, fed from disk', () => {
     expect(screen.getByText('a.ts')).toBeTruthy();
   });
 
+  it('expands and collapses the inline edit diff from the View menu', async () => {
+    mount(<ChatView project={PROJECT} session={sessionSummary()} onBack={vi.fn()} />);
+    const change = await screen.findByTitle('/projects/acme/src/a.ts');
+    expect(change.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('c', { exact: true })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    const diffs = screen.getByRole('checkbox', { name: 'Show file diffs' });
+    fireEvent.click(diffs);
+    expect(change.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('b', { exact: true })).toBeTruthy();
+    expect(screen.getByText('c', { exact: true })).toBeTruthy();
+
+    fireEvent.click(diffs);
+    expect(change.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('c', { exact: true })).toBeNull();
+  });
+
   it('reveals a folded tool-only turn when opened by transcript UUID', async () => {
     mount(
       <ChatView
@@ -192,7 +283,8 @@ describe('the Lens, fed from disk', () => {
       />
     );
     await screen.findByText('a.ts');
-    expect(screen.getByRole('button', { name: 'Full' }).classList.contains('on')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Full' }).checked).toBe(true);
     expect(screen.queryByText('This turn is unavailable in the loaded transcript.')).toBeNull();
   });
 

@@ -16,11 +16,7 @@ import { DeleteSessionDialog } from '../shared/DeleteSessionDialog';
 import { SessionColorIdentity } from '../shared/SessionColorIdentity';
 import { SessionGraphView } from './graph/SessionGraphView';
 import { QueryError } from '../../QueryError';
-import { useSessionTags } from '../../../hooks/useSessionTags';
-import { usePinnedSessions } from '../../../hooks/usePinnedSessions';
-import { PinIcon } from '../shared/SearchPopover';
-import { ManagedTagChip } from '../sessions/ManagedTagChip';
-import { TagPicker } from '../sessions/TagPicker';
+import { SessionHeaderMenu } from './SessionHeaderMenu';
 import type { SessionWaiting } from './WaitingLine';
 import { TranscriptBody } from './TranscriptBody';
 
@@ -91,20 +87,6 @@ export function ChatView({
   // graph, skill output. The host frame takes it when it owns the chrome.
   const openTool = useMemo(() => onOpenTool ?? setSelectedTool, [onOpenTool]);
   const [showDelete, setShowDelete] = useState(false);
-  // Session tags, editable from inside the session (mirrors the topic view):
-  // assign/create via the picker, manage each chip via the shared menu.
-  const {
-    tags: allTags,
-    tagsForSession,
-    toggleTagOnSession,
-    removeTagFromSession,
-    renameTag,
-    deleteTag,
-  } = useSessionTags(project.hash);
-  const sessionTags = tagsForSession(session.filename);
-  const { isPinned, togglePin } = usePinnedSessions();
-  const pinned = isPinned(project.hash, session.filename);
-  const [tagPickerAnchor, setTagPickerAnchor] = useState<DOMRect | null>(null);
   // Read-only, disk-backed viewer: `displayMessages` is whatever the session
   // transcript holds, kept fresh by the file watcher. Memoized so the
   // empty-fallback array stays referentially stable (the reading column derives
@@ -183,7 +165,7 @@ export function ChatView({
                 label: <SessionColorIdentity color={session.agentColor} title={title} />,
                 accent: !detailBack,
                 onClick: detailBack ?? undefined,
-                title: detailBack ? 'Back to chat (Esc)' : undefined,
+                title: detailBack ? 'Back to chat (Esc)' : title,
               },
               ...(crumb
                 ? [
@@ -204,85 +186,49 @@ export function ChatView({
                 : []),
             ]}
             right={
-              detailBack ? (
-                // The detail owns the bar while it is open: the session's own
-                // controls (tags, Chat/Timeline) act on what is behind it.
-                <>
-                  {selectedTool && crumb?.kind === 'tool' && (
-                    <span
-                      className={`cl-tool-status ${toolRunStatus(selectedTool.result, selectedTool.use.name).tone}`}
-                    >
-                      {toolRunStatus(selectedTool.result, selectedTool.use.name).label}
-                    </span>
-                  )}
-                  <CloseOverlayButton label="Back to chat" onClose={detailBack} />
-                </>
-              ) : (
-                <>
-                  {liveInTerminal && <LiveInTerminalBadge />}
-                  <div className="cl-chat-tags" onClick={e => e.stopPropagation()}>
-                    {sessionTags.map(name => (
-                      <ManagedTagChip
-                        key={name}
-                        name={name}
-                        onRemoveFromItem={() => removeTagFromSession(session.filename, name)}
-                        removeLabel="Remove from this session"
-                        onRename={renameTag}
-                        onDelete={() => deleteTag(name)}
-                      />
-                    ))}
-                    <button
-                      type="button"
-                      className="cl-chat-tag-add"
-                      aria-label="Add tag"
-                      title="Add tag"
-                      data-haspicker={!!tagPickerAnchor}
-                      onClick={e => {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        setTagPickerAnchor(prev => (prev ? null : rect));
-                      }}
-                    >
-                      + tag
-                    </button>
-                    <button
-                      type="button"
-                      className="cl-chat-pin"
-                      aria-pressed={pinned}
-                      aria-label={pinned ? 'Unpin session' : 'Pin session'}
-                      title={pinned ? 'Unpin session' : 'Pin session'}
-                      onClick={() => togglePin(project.hash, session.filename)}
-                    >
-                      <PinIcon filled={pinned} />
-                    </button>
-                    {tagPickerAnchor && (
-                      <TagPicker
-                        anchorRect={tagPickerAnchor}
-                        allTags={allTags}
-                        selected={sessionTags}
-                        onToggle={name => toggleTagOnSession(session.filename, name)}
-                        onClose={() => setTagPickerAnchor(null)}
-                      />
-                    )}
-                  </div>
-                  <div className="cl-view-mode" aria-label="View mode">
-                    {(['chat', 'timeline'] as ViewMode[]).map(v => (
-                      <button
-                        key={v}
-                        type="button"
-                        className={viewMode === v ? 'on' : ''}
-                        onClick={() => setViewMode(v)}
-                        title={
-                          v === 'timeline'
-                            ? 'Session timeline (swimlanes by file/tool)'
-                            : 'Linear transcript'
-                        }
+              <>
+                {detailBack ? (
+                  <>
+                    {selectedTool && crumb?.kind === 'tool' && (
+                      <span
+                        className={`cl-tool-status ${toolRunStatus(selectedTool.result, selectedTool.use.name).tone}`}
                       >
-                        {v === 'chat' ? 'Chat' : 'Timeline'}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )
+                        {toolRunStatus(selectedTool.result, selectedTool.use.name).label}
+                      </span>
+                    )}
+                    <CloseOverlayButton label="Back to chat" onClose={detailBack} />
+                  </>
+                ) : (
+                  <>
+                    {liveInTerminal && <LiveInTerminalBadge />}
+                    <SessionHeaderMenu
+                      key={session.filename}
+                      projectHash={project.hash}
+                      filename={session.filename}
+                    />
+                  </>
+                )}
+                <div className="cl-view-mode" role="group" aria-label="View mode">
+                  {(['chat', 'timeline'] as ViewMode[]).map(v => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={!detailBack && viewMode === v}
+                      onClick={() => {
+                        setSelectedTool(null);
+                        setViewMode(v);
+                      }}
+                      title={
+                        v === 'timeline'
+                          ? 'Session timeline (swimlanes by file/tool)'
+                          : 'Linear transcript'
+                      }
+                    >
+                      {v === 'chat' ? 'Chat' : 'Timeline'}
+                    </button>
+                  ))}
+                </div>
+              </>
             }
           />
         )}

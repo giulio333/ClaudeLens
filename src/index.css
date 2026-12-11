@@ -1365,61 +1365,56 @@ body {
   opacity: 1;
 }
 
-/* Session-detail tag cluster (ChatView TopBar) — assign/manage tags from inside */
-.cl-chat-tags {
+.cl-session-header-trigger {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
-}
-.cl-chat-tag-add {
-  display: inline-flex;
-  align-items: center;
-  background: transparent;
-  border: 1px dashed var(--cl-line);
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--cl-ink-3);
+  font: 11px var(--font-mono);
   cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--cl-ink-4);
-  padding: 3px 7px;
-  border-radius: 5px;
-  line-height: 1;
-  transition:
-    color 140ms,
-    background 140ms,
-    border-color 140ms;
 }
-.cl-chat-tag-add:hover,
-.cl-chat-tag-add[data-haspicker='true'] {
-  color: var(--cl-accent-ink);
-  border-color: color-mix(in srgb, var(--cl-accent) 42%, transparent);
-  background: color-mix(in srgb, var(--cl-accent) 8%, transparent);
-}
-
-.cl-chat-pin {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 4px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--cl-ink-4);
-  cursor: pointer;
-  transition:
-    color 140ms,
-    background 140ms;
-}
-.cl-chat-pin:hover {
-  color: var(--cl-accent-ink);
+.cl-session-header-trigger:hover,
+.cl-session-header-trigger[aria-expanded='true'] {
+  color: var(--cl-ink);
   background: var(--cl-glass-hover-bg);
 }
-.cl-chat-pin[aria-pressed='true'] {
-  color: var(--cl-accent);
+.cl-session-header-chevron {
+  width: 5px;
+  height: 5px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: translateY(-1px) rotate(45deg);
+}
+.cl-chat > .cl-topbar:has(.cl-session-header-menu) {
+  z-index: 20;
+}
+.cl-session-header-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 228px;
+}
+.cl-session-header-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 8px 10px 6px;
+  border-top: 1px solid var(--cl-line-soft);
+  max-height: min(45vh, 240px);
+  overflow: auto;
+}
+.cl-session-header-tags :is(.cl-tagchip-wrap, .cl-tag, .cl-tagbar-rename) {
+  max-width: 100%;
+}
+.cl-session-header-tags .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cl-session-header-tags .cl-tagbar-rename input {
+  min-width: 0;
 }
 
 /* A rail of filter options, not a band: it rides the section head (sessions) or
@@ -2698,45 +2693,6 @@ body {
 .cl-seg button:hover {
   color: var(--cl-ink);
 }
-/* a glyph cell in the segment: a square, not a word, and a switch rather than
-   a third density — so its on-state is the glyph's colour alone, never the
-   filled pill the words get (a 26px pill around a 12px glyph reads as a ring).
-   The hairline sits mid-gap so the cell has the same air on both sides. */
-.cl-seg button.cl-seg-icon {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  align-self: stretch;
-  width: 26px;
-  padding: 0;
-  margin-left: 6px;
-  color: var(--cl-ink-4);
-}
-.cl-seg button.cl-seg-icon::before {
-  content: '';
-  position: absolute;
-  left: -4px;
-  top: 5px;
-  bottom: 5px;
-  width: 1px;
-  background: var(--cl-line);
-}
-.cl-seg button.cl-seg-icon svg {
-  width: 12px;
-  height: 12px;
-}
-.cl-seg button.cl-seg-icon:hover {
-  color: var(--cl-ink);
-  background: color-mix(in oklch, var(--cl-ink) 8%, transparent);
-}
-.cl-pill .cl-seg button.cl-seg-icon.on,
-.cl-pill .cl-seg button.cl-seg-icon.on:hover,
-:root[data-theme='dark'] .cl-pill .cl-seg button.cl-seg-icon.on {
-  color: var(--cl-accent-ink);
-  background: transparent;
-  box-shadow: none;
-}
 .cl-seg button.on {
   background: linear-gradient(
     180deg,
@@ -2758,26 +2714,7 @@ body {
     inset 0 1px 0 oklch(1 0 0 / 0.1),
     0 1px 4px -1px color-mix(in oklch, var(--cl-accent) 45%, transparent);
 }
-/* In the pill the on-cell is a raised white chip, ink on it — the accent
-   gradient above is the overview's; over a transcript a terracotta pill in
-   the bar competes with every accent the text carries. */
-.cl-pill .cl-seg button.on {
-  background: oklch(1 0 0 / 0.92);
-  color: var(--cl-ink);
-  box-shadow:
-    0 1px 2px color-mix(in oklch, var(--cl-ink) 14%, transparent),
-    0 0 0 1px color-mix(in oklch, var(--cl-ink) 6%, transparent);
-}
-:root[data-theme='dark'] .cl-pill .cl-seg button.on {
-  background: oklch(1 0 0 / 0.14);
-  color: var(--cl-ink);
-  box-shadow:
-    0 1px 2px oklch(0 0 0 / 0.35),
-    0 0 0 1px oklch(1 0 0 / 0.08);
-}
-/* Paper variant. The glass original belongs to the chat pill, which floats
-   over a transcript; on an editorial section it has to be the same paper as
-   everything else around it — the same move `.cl-pill` already made. */
+/* Paper variant for editorial sections. */
 .cl-seg--paper {
   background: var(--cl-paper-2);
   border-color: var(--cl-line);
@@ -3565,7 +3502,7 @@ body {
   order: 91;
   margin-left: 0;
 }
-.cl-chat-reading .cl-turn-export {
+.cl-chat-reading .cl-turn-actions {
   order: 92;
 }
 .cl-chat-reading .cl-turn-tool-count {
@@ -5310,10 +5247,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  /* The bar earned cells this round (find, diff) and gave two back; at a narrow
-     window that still does not fit on one line. It wraps to a second row rather
-     than running past the reading column — the stadium shape survives a taller
-     box, an overflowing toolbar does not survive anything. */
+  /* The search field can wrap onto a second row on narrow windows. */
   flex-wrap: wrap;
   gap: 8px;
   row-gap: 6px;
@@ -5452,7 +5386,7 @@ body {
 .cl-pill-more[data-on] {
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--cl-ink) 18%, transparent);
 }
-/* export / delete sheet — raised above the pill, never covers the transcript */
+/* Sheets raised above the transcript toolbar. */
 .cl-sheet {
   width: 300px;
   padding: 14px;
@@ -5466,6 +5400,45 @@ body {
     var(--cl-glass-lift);
   -webkit-backdrop-filter: blur(26px) saturate(1.8);
   backdrop-filter: blur(26px) saturate(1.8);
+}
+.cl-pill-view {
+  width: auto;
+  gap: 5px;
+  padding-inline: 10px;
+  font: 11px var(--font-mono);
+}
+.cl-sheet--view {
+  width: min(224px, 100%);
+}
+.cl-sheet--view legend {
+  margin-bottom: 5px;
+  padding-inline: 6px;
+  color: var(--cl-ink-3);
+  font: 11px var(--font-mono);
+}
+.cl-view-density {
+  display: flex;
+  gap: 4px;
+}
+.cl-view-density .cl-view-option {
+  flex: 1;
+}
+.cl-view-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.cl-view-option:hover,
+.cl-view-option:has(input:checked) {
+  background: var(--cl-glass-hover-bg);
+}
+.cl-view-option input {
+  accent-color: var(--cl-accent-ink);
 }
 .cl-sheet-head {
   display: flex;
@@ -5814,9 +5787,6 @@ button.cl-pill-model[data-on] {
   border-bottom-color: transparent;
   outline: none;
 }
-.cl-pill-ctx {
-  --fold-gap: 6px;
-}
 .cl-pill-ring {
   width: 14px;
   height: 14px;
@@ -5862,53 +5832,6 @@ button.cl-pill-model[data-on] {
   .cl-pill-ctx,
   .cl-pill-spend,
   .cl-pill-ring-fill {
-    transition: none;
-  }
-}
-
-/* ──────────────────────────────────────────────────────────
-   PILL FOLD — at rest the pill shows what the session is (model, effort,
-   context) and folds the spend and every control away; `ChatControlPill` decides when it is
-   open. A fold is a one-column grid whose track animates 0fr ↔ 1fr, which is
-   how an auto-width cell transitions at all. Folded, it also hands back the
-   gap its parent spends on it, through `--fold-gap`.
-   ────────────────────────────────────────────────────────── */
-.cl-pill {
-  --fold-gap: 8px;
-}
-.cl-pill-fold {
-  display: grid;
-  grid-template-columns: 1fr;
-  opacity: 1;
-  transition:
-    grid-template-columns 0.34s cubic-bezier(0.2, 0.8, 0.2, 1),
-    margin 0.34s cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 0.2s ease 0.08s;
-}
-/* The row clips while its track is narrower than it. The 3px of padding, given
-   back by the margin, keeps the clip off the on-chip's shadow and focus rings. */
-.cl-pill-fold > span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--fold-gap);
-  min-width: 0;
-  overflow: hidden;
-  padding: 3px;
-  margin: -3px;
-}
-.cl-pill[data-folded] .cl-pill-fold {
-  grid-template-columns: 0fr;
-  opacity: 0;
-  margin-inline-start: calc(-1 * var(--fold-gap));
-  transition:
-    grid-template-columns 0.26s cubic-bezier(0.4, 0, 0.2, 1),
-    margin 0.26s cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 0.12s ease;
-}
-@media (prefers-reduced-motion: reduce) {
-  .cl-pill-fold,
-  .cl-pill[data-folded] .cl-pill-fold,
-  .cl-pill-model {
     transition: none;
   }
 }
@@ -6169,56 +6092,48 @@ button.cl-pill-model[data-on] {
 .cl-turn-sep {
   color: var(--cl-line);
 }
-/* Copy-turn button: pushed to the far right of the header, invisible until the
-   turn is hovered/focused so it stays out of the way. */
+.cl-turn-copy,
+.cl-turn-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border-radius: 6px;
+  color: var(--cl-ink-4);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color 0.12s ease,
+    background 0.12s ease;
+}
 .cl-turn-copy {
   margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px;
-  border-radius: 6px;
-  color: var(--cl-ink-4);
-  background: transparent;
-  cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity 0.12s ease,
-    color 0.12s ease,
-    background 0.12s ease;
 }
-.cl-turn:hover .cl-turn-copy,
-.cl-turn-copy:focus-visible {
+.cl-turn-actions {
+  display: inline-flex;
+}
+.cl-turn-menu-trigger {
+  opacity: 0;
+}
+.cl-turn:hover .cl-turn-menu-trigger,
+.cl-turn:focus-within .cl-turn-menu-trigger,
+.cl-turn-menu-trigger[aria-expanded='true'] {
   opacity: 1;
 }
-.cl-turn-copy:hover {
+@media (hover: none) {
+  .cl-turn-menu-trigger {
+    opacity: 1;
+  }
+}
+.cl-turn-copy:hover,
+.cl-turn-menu-trigger:hover,
+.cl-turn-menu-trigger[aria-expanded='true'] {
   color: var(--cl-accent-ink);
   background: var(--cl-paper-2);
 }
-/* Export-turn button: sits right after the copy button (which carries the
-   margin-left:auto), same hover-reveal treatment. */
-.cl-turn-export {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px;
-  border-radius: 6px;
-  color: var(--cl-ink-4);
-  background: transparent;
-  cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity 0.12s ease,
-    color 0.12s ease,
-    background 0.12s ease;
-}
-.cl-turn:hover .cl-turn-export,
-.cl-turn-export:focus-visible {
-  opacity: 1;
-}
-.cl-turn-export:hover {
-  color: var(--cl-accent-ink);
-  background: var(--cl-paper-2);
+.cl-turn-menu {
+  position: fixed;
+  z-index: 1000;
 }
 /* Per-turn selection checkbox (selective export). Always visible while in
    selection mode, leads the turn header. */
@@ -17038,7 +16953,8 @@ select.cl-opt-input {
 .cl-view-mode button:hover {
   color: var(--cl-ink);
 }
-.cl-view-mode button.on {
+.cl-view-mode button.on,
+.cl-view-mode button[aria-pressed='true'] {
   background: var(--cl-paper);
   color: var(--cl-ink);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);

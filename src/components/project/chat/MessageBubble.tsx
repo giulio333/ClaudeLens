@@ -36,6 +36,7 @@ import { ToolGroupCard } from './ToolGroupCard';
 import { artifactOf, isArtifactTool } from './artifact';
 import { isMessageTool } from './sent-message';
 import { MessageLine } from './MessageLine';
+import { MessageActionsMenu } from './MessageActionsMenu';
 import { CompactionMarker } from './CompactionMarker';
 import { previewLine } from './message-line';
 import { FileChangesStrip } from './FileChangesStrip';
@@ -46,7 +47,7 @@ import { blockKey, isPersistableMessageUuid } from './highlights';
 
 /** Unobtrusive header button that copies a turn's plain markdown text (text
  *  blocks only — no tools, thinking, or indicators), so pasting into a .md file
- *  reproduces exactly what ClaudeLens renders. Hidden until the turn is hovered. */
+ *  reproduces exactly what ClaudeLens renders. */
 function CopyTurnButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   const handleCopy = () => {
@@ -94,36 +95,6 @@ function CopyTurnButton({ text }: { text: string }) {
           <path d="M5 15V5a2 2 0 0 1 2-2h10" />
         </svg>
       )}
-    </button>
-  );
-}
-
-/** Header companion to CopyTurnButton: exports just this turn (seeds the export
- *  selection with the turn's uuid and raises the export sheet). Hidden until hover. */
-function ExportTurnButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      className="cl-turn-export"
-      onClick={onClick}
-      aria-label="Export this message"
-      title="Export this message"
-    >
-      <svg
-        width="13"
-        height="13"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-        <path d="M7 10l5 5 5-5" />
-        <path d="M12 15V3" />
-      </svg>
     </button>
   );
 }
@@ -1051,7 +1022,7 @@ export const MessageBubble = memo(function MessageBubble({
           {textBlocks.length > 0 && (
             <>
               <CopyTurnButton text={textBlocks.map(b => b.text).join('\n\n')} />
-              {onExportTurn && <ExportTurnButton onClick={() => onExportTurn(msg.uuid)} />}
+              {onExportTurn && <MessageActionsMenu onExport={() => onExportTurn(msg.uuid)} />}
             </>
           )}
         </header>

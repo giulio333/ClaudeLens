@@ -1,12 +1,8 @@
 // @vitest-environment jsdom
-//
-// The pill folds to what the session is — model, context, spend — and opens to
-// its controls on hover or focus. These are the claims about when it is open:
-// a control the reader is using never folds away under them.
 
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { StrictMode, useState } from 'react';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ChatControlPill } from '../src/components/project/chat/ChatControlPill';
 
 beforeEach(() => {
@@ -19,13 +15,15 @@ afterEach(() => {
 
 function Harness() {
   const [query, setQuery] = useState('');
+  const [density, setDensity] = useState<'minimal' | 'all'>('minimal');
+  const [diffsOpen, setDiffsOpen] = useState(false);
   return (
     <ChatControlPill
       showTranscriptControls
-      density="minimal"
-      setDensity={() => {}}
-      diffsOpen={false}
-      onToggleDiffs={() => {}}
+      density={density}
+      setDensity={setDensity}
+      diffsOpen={diffsOpen}
+      onToggleDiffs={() => setDiffsOpen(open => !open)}
       canExport
       exporting={null}
       exportPreset="message"
@@ -57,45 +55,47 @@ function mount() {
   return { view, pill };
 }
 
-describe('ChatControlPill fold', () => {
-  it('is folded at rest', () => {
+describe('ChatControlPill', () => {
+  it('keeps context, spend and search available at rest', () => {
     const { pill } = mount();
-    expect(pill.hasAttribute('data-folded')).toBe(true);
+    expect(pill.hasAttribute('data-folded')).toBe(false);
+    expect(within(pill).getByLabelText('Context window detail')).toBeTruthy();
+    expect(within(pill).getByLabelText('Session spend detail')).toBeTruthy();
+    expect(within(pill).getByRole('button', { name: 'Find in transcript' })).toBeTruthy();
+    expect(within(pill).queryByRole('button', { name: 'Full' })).toBeNull();
   });
 
-  it('opens on hover and folds only after the pointer has been gone a beat', () => {
-    const { pill } = mount();
-    fireEvent.mouseEnter(pill);
-    expect(pill.hasAttribute('data-folded')).toBe(false);
+  it('opens View, keeps both settings, and dismisses on Escape or an outside click', () => {
+    mount();
+    const view = screen.getByRole('button', { name: 'View' });
+    fireEvent.click(view);
 
-    fireEvent.mouseLeave(pill);
-    act(() => vi.advanceTimersByTime(100));
-    expect(pill.hasAttribute('data-folded')).toBe(false);
+    const settings = screen.getByRole('group', { name: 'View options' });
+    const min = within(settings).getByRole<HTMLInputElement>('radio', { name: 'Min' });
+    const full = within(settings).getByRole<HTMLInputElement>('radio', { name: 'Full' });
+    const diffs = within(settings).getByRole<HTMLInputElement>('checkbox', {
+      name: 'Show file diffs',
+    });
+    expect(document.activeElement).toBe(min);
+    expect(min.checked).toBe(true);
+    fireEvent.click(full);
+    fireEvent.click(diffs);
+    expect(full.checked).toBe(true);
+    expect(diffs.checked).toBe(true);
+    fireEvent.keyDown(diffs, { key: 'Escape' });
+    expect(screen.queryByRole('group', { name: 'View options' })).toBeNull();
+    expect(document.activeElement).toBe(view);
 
-    act(() => vi.advanceTimersByTime(400));
-    expect(pill.hasAttribute('data-folded')).toBe(true);
+    fireEvent.click(view);
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Full' }).checked).toBe(true);
+    expect(
+      screen.getByRole<HTMLInputElement>('checkbox', { name: 'Show file diffs' }).checked
+    ).toBe(true);
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('group', { name: 'View options' })).toBeNull();
   });
 
-  it('stays open when the pointer comes back before the fold', () => {
-    const { pill } = mount();
-    fireEvent.mouseEnter(pill);
-    fireEvent.mouseLeave(pill);
-    act(() => vi.advanceTimersByTime(100));
-    fireEvent.mouseEnter(pill);
-    act(() => vi.advanceTimersByTime(1000));
-    expect(pill.hasAttribute('data-folded')).toBe(false);
-  });
-
-  it('opens while focus is inside it', () => {
-    const { pill } = mount();
-    const ctx = pill.querySelector('.cl-pill-ctx') as HTMLElement;
-    act(() => ctx.focus());
-    expect(pill.hasAttribute('data-folded')).toBe(false);
-    act(() => ctx.blur());
-    expect(pill.hasAttribute('data-folded')).toBe(true);
-  });
-
-  it('keeps model and effort on the folded pill, with the effort as ticks', () => {
+  it('keeps model and effort visible, with the effort as ticks', () => {
     const { pill } = mount();
     expect(pill.querySelector('.cl-pill-model-name')?.textContent).toBe('Opus 5.5');
     expect(pill.querySelector('.cl-pill-model-effort')?.textContent).toBe('xhigh');
@@ -123,7 +123,7 @@ describe('ChatControlPill fold', () => {
     expect(view.container.querySelector('.cl-vitals-pop--up')).toBeNull();
   });
 
-  it('stays open while a find query stands, pointer gone and focus elsewhere', () => {
+  it('keeps a find query available when the focus moves elsewhere', () => {
     const { pill } = mount();
     fireEvent.mouseEnter(pill);
     fireEvent.click(pill.querySelector('[aria-label="Find in transcript"]') as HTMLElement);
@@ -133,6 +133,6 @@ describe('ChatControlPill fold', () => {
     act(() => input.blur());
     fireEvent.mouseLeave(pill);
     act(() => vi.advanceTimersByTime(1000));
-    expect(pill.hasAttribute('data-folded')).toBe(false);
+    expect(pill.querySelector('input')?.value).toBe('parser');
   });
 });

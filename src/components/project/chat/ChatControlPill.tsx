@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { ChatTurnSummary, SessionSummary } from '../../../hooks/useIPC';
 import { ChatDetailsFilter, ModelRun } from './utils';
@@ -8,7 +8,6 @@ import { ContextPopover, SpendPopover } from '../terminal/VitalsPopover';
 import { CHAT_EXPORT_PRESETS, ChatExportFormat, ChatExportPreset } from './export';
 import {
   ChevronUpGlyph,
-  DiffGlyph,
   DockCaretGlyph,
   FindGlyph,
   FindStepGlyph,
@@ -25,8 +24,6 @@ function orbStyle(color?: string): CSSProperties {
   return color ? ({ '--orb-color': color } as CSSProperties) : {};
 }
 
-/** How long the pill stays open after the pointer leaves it. */
-const FOLD_DELAY_MS = 320;
 /** The context ring: radius in its 14px box, and the circumference the
  *  occupancy is drawn along. */
 const RING_R = 5.25;
@@ -39,7 +36,7 @@ const READOUT_DELAY_MS = 650;
 const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 /** The effort as a row of rising ticks, filled up to its rung — readable at a
- *  glance in the folded pill, next to the word that says it exactly. Nothing for
+ *  glance in the pill, next to the word that says it exactly. Nothing for
  *  an effort off the ladder: a bar of ticks for a level it cannot place would
  *  claim a reading it does not have. */
 function EffortTicks({ effort }: { effort: string }) {
@@ -114,35 +111,8 @@ function ModelDockSheet({
   );
 }
 
-/**
- * Floating glass control pill (Focus layout) — bottom-centre.
- *
- * **Its anatomy is fixed**: the same cells, in the same order, in every session.
- * It did not use to be. Agents, skills and questions were drawn only when the
- * session happened to have some, so the bar grew a dock here and a chip there
- * and wrapped onto a second row on a busy transcript — the one surface that has
- * to be in the same place every time was the one that moved. Those three are
- * **inventories**, not controls: what this session used, what it asked. They
- * belong to Mission Control's event feed, which already dates and orders exactly
- * that, and all three are species there now.
- *
- * The turn filters went with them, for the same reason one step further. A chip
- * that reads `THINKING 0` is a control for nothing, and one that only appears
- * when the count is non-zero is the moving anatomy again — there is no third
- * option, so the filter is gone from the app entirely (`TurnFilter`, the dimming
- * of non-matching turns, the minimap's dim) rather than kept as a cell that is
- * wrong in one of the two ways.
- *
- * What stays is what a reader acts on: what the conversation is (model, context,
- * spend) and the three controls — find, density, and the "more" trigger that
- * raises the export / delete sheet. What the session did to the working tree
- * is not here any more: Mission Control shows it, as a total and file by file,
- * and the diffs themselves sit under the turns. The cells that can read zero
- * say so, the way the context cell prints `—` rather than a zero it has not
- * measured.
- *
- * One sheet at a time above the pill: the model runs, or export.
- */
+/** The transcript's readouts and controls. View, model runs, and export share
+ *  one slot above the bar. */
 export function ChatControlPill({
   showTranscriptControls,
   density,
@@ -171,8 +141,7 @@ export function ChatControlPill({
   thought,
   waiting,
 }: {
-  /** Whether this host renders the density toggle — the pill's one transcript
-   *  control. False in a mode with no transcript to thin out. */
+  /** Whether there is a transcript for the View options to act on. */
   showTranscriptControls: boolean;
   density: ChatDetailsFilter;
   setDensity: (d: ChatDetailsFilter) => void;
@@ -236,9 +205,10 @@ export function ChatControlPill({
    *  sentence's slot. See `WaitingLine`. */
   waiting?: SessionWaiting | null;
 }) {
-  // Only one sheet is raised above the pill at a time: the model runs, or the
-  // export/delete menu.
-  const [sheet, setSheet] = useState<'export' | 'models' | null>(null);
+  const [sheet, setSheet] = useState<'export' | 'models' | 'view' | null>(null);
+  const viewId = useId();
+  const viewRef = useRef<HTMLDivElement>(null);
+  const viewTriggerRef = useRef<HTMLButtonElement>(null);
   // Which vitals figure is showing its readout card (one at a time), hover- and
   // focus-driven like Mission Control's. It shares the slot above the pill with
   // the narrated sentence and cannot share it with a sheet, so it is suppressed
@@ -246,7 +216,7 @@ export function ChatControlPill({
   //
   // Hover and focus are tracked APART, which the rail does not need to do: there
   // the triggers are 21px figures in a static band, here they are 9px chips in a
-  // bar the pointer crosses constantly on its way to the filters. With one state
+  // bar the pointer crosses constantly on its way to the controls. With one state
   // and an `onMouseLeave` clear, sweeping over a chip the keyboard had opened
   // would close its card with no way back short of blurring and re-focusing.
   const [vitalHover, setVitalHover] = useState<'ctx' | 'spend' | null>(null);
@@ -278,20 +248,6 @@ export function ChatControlPill({
   // reader is stepping with.
   const [findOpen, setFindOpen] = useState(false);
   const findInputRef = useRef<HTMLInputElement | null>(null);
-  // At rest the pill folds to what the session IS — model, effort, context —
-  // and opens to the spend and its controls while the pointer is on it, focus is in it, or
-  // something it raised (a sheet, a find) is still standing. The fold waits a
-  // beat after the pointer leaves, so one that slips off the edge on its way to
-  // a control does not fold the bar out from under it.
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const foldTimer = useRef<number | null>(null);
-  const cancelFold = () => {
-    if (foldTimer.current !== null) window.clearTimeout(foldTimer.current);
-    foldTimer.current = null;
-  };
-  useEffect(() => cancelFold, []);
-
   useEffect(() => {
     if (!sheet) return;
     const onPointerDown = (event: MouseEvent) => {
@@ -300,6 +256,11 @@ export function ChatControlPill({
     };
     document.addEventListener('mousedown', onPointerDown);
     return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [sheet]);
+
+  useEffect(() => {
+    if (sheet === 'view')
+      viewRef.current?.querySelector<HTMLInputElement>('input:checked')?.focus();
   }, [sheet]);
 
   // Register the imperative opener so the per-turn export button can raise this
@@ -345,10 +306,18 @@ export function ChatControlPill({
   // sits under whatever sheet is raised, so it yields to a sheet and takes the
   // slot from the sentence while it is up.
   const readout = sheet ? null : (vitalHover ?? vitalFocus);
-  const open = hovered || focused || sheet !== null || findOpen || !!find?.query;
 
   return (
-    <div className="cl-pill-wrap" ref={rootRef}>
+    <div
+      className="cl-pill-wrap"
+      ref={rootRef}
+      onKeyDown={event => {
+        if (sheet !== 'view' || event.key !== 'Escape' || event.defaultPrevented) return;
+        event.preventDefault();
+        setSheet(null);
+        viewTriggerRef.current?.focus();
+      }}
+    >
       {/* Keyed by the call, so each sentence enters on its own rather than
           cross-fading into the next one mid-read. */}
       {!readout &&
@@ -373,6 +342,37 @@ export function ChatControlPill({
             onLocateModel(turnN);
           }}
         />
+      )}
+      {sheet === 'view' && showTranscriptControls && (
+        <div
+          id={viewId}
+          ref={viewRef}
+          className="cl-sheet cl-sheet--view"
+          role="group"
+          aria-label="View options"
+        >
+          <fieldset>
+            <legend>Transcript detail</legend>
+            <div className="cl-view-density">
+              {(['minimal', 'all'] as const).map(value => (
+                <label key={value} className="cl-view-option">
+                  <input
+                    type="radio"
+                    name={viewId}
+                    checked={density === value}
+                    onChange={() => setDensity(value)}
+                  />
+                  {value === 'minimal' ? 'Min' : 'Full'}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="cl-sheet-sep" />
+          <label className="cl-view-option">
+            <input type="checkbox" checked={diffsOpen} onChange={onToggleDiffs} />
+            Show file diffs
+          </label>
+        </div>
       )}
       {sheet === 'export' && exportable && (
         <div className="cl-sheet cl-sheet--export" role="menu">
@@ -467,24 +467,7 @@ export function ChatControlPill({
         </div>
       )}
 
-      <div
-        className="cl-pill"
-        role="toolbar"
-        aria-label="Transcript controls"
-        data-folded={!open || undefined}
-        onMouseEnter={() => {
-          cancelFold();
-          setHovered(true);
-        }}
-        onMouseLeave={() => {
-          cancelFold();
-          foldTimer.current = window.setTimeout(() => setHovered(false), FOLD_DELAY_MS);
-        }}
-        onFocus={() => setFocused(true)}
-        onBlur={e => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
-        }}
-      >
+      <div className="cl-pill" role="toolbar" aria-label="Transcript controls">
         {currentRun && (
           <>
             {switched ? (
@@ -577,167 +560,140 @@ export function ChatControlPill({
                 {vitals.ctx?.pct ?? '—'}
                 {vitals.ctx && <em>%</em>}
               </span>
-              <span className="cl-pill-fold">
-                <span>
-                  <span className="cl-pill-ctx-u">ctx</span>
-                </span>
-              </span>
+              <span className="cl-pill-ctx-u">ctx</span>
             </span>
-            <span className="cl-pill-fold">
-              <span>
-                <span
-                  className="cl-vitals-trigger cl-pill-spend"
-                  tabIndex={0}
-                  aria-label="Session spend detail"
-                  onMouseEnter={() => hoverVital('spend')}
-                  onMouseLeave={leaveVital}
-                  onFocus={() => setVitalFocus('spend')}
-                  onBlur={() => setVitalFocus(null)}
-                >
-                  {spend === undefined ? '—' : fmtCost(spend)}
-                </span>
-                <span className="cl-pill-div" />
-              </span>
+            <span
+              className="cl-vitals-trigger cl-pill-spend"
+              tabIndex={0}
+              aria-label="Session spend detail"
+              onMouseEnter={() => hoverVital('spend')}
+              onMouseLeave={leaveVital}
+              onFocus={() => setVitalFocus('spend')}
+              onBlur={() => setVitalFocus(null)}
+            >
+              {spend === undefined ? '—' : fmtCost(spend)}
             </span>
+            {(find || showTranscriptControls || exportable) && <span className="cl-pill-div" />}
           </>
         )}
-        {/* The controls fold away at rest; see `open`. */}
-        <span className="cl-pill-fold cl-pill-controls">
-          <span>
-            {find && (
-              <>
-                {findOpen || find.query ? (
-                  <span className="cl-pill-find" role="search">
-                    <FindGlyph />
-                    <input
-                      ref={findInputRef}
-                      type="text"
-                      value={find.query}
-                      spellCheck={false}
-                      // Says what it searches. The scan reads the prose, not tool
-                      // output, and a placeholder that promised the whole session
-                      // would make every miss look like a bug.
-                      placeholder="Find in prose"
-                      aria-label="Find in transcript"
-                      onChange={e => find.setQuery(e.target.value)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          find.onStep(e.shiftKey ? -1 : 1);
-                        } else if (e.key === 'Escape') {
-                          e.preventDefault();
-                          find.setQuery('');
-                          setFindOpen(false);
-                        }
-                      }}
-                    />
-                    {/* "12 turns", never a bare "2/12": that reads as "match 2 of
+        {find && (
+          <>
+            {findOpen || find.query ? (
+              <span className="cl-pill-find" role="search">
+                <FindGlyph />
+                <input
+                  ref={findInputRef}
+                  type="text"
+                  value={find.query}
+                  spellCheck={false}
+                  // Says what it searches. The scan reads the prose, not tool
+                  // output, and a placeholder that promised the whole session
+                  // would make every miss look like a bug.
+                  placeholder="Find in prose"
+                  aria-label="Find in transcript"
+                  onChange={e => find.setQuery(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      find.onStep(e.shiftKey ? -1 : 1);
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      find.setQuery('');
+                      setFindOpen(false);
+                    }
+                  }}
+                />
+                {/* "12 turns", never a bare "2/12": that reads as "match 2 of
                     12" to everyone, and this find counts turns. */}
-                    <span className="cl-pill-find-count">
-                      {find.query.trim() === ''
-                        ? ''
-                        : find.hits === 0
-                          ? 'none'
-                          : `${find.position > 0 ? `${find.position}/` : ''}${find.hits} turn${
-                              find.hits === 1 ? '' : 's'
-                            }`}
-                    </span>
-                    <button
-                      type="button"
-                      className="cl-pill-find-step"
-                      disabled={find.hits === 0}
-                      title="Previous turn with a match (⇧⏎)"
-                      aria-label="Previous turn with a match"
-                      onClick={() => find.onStep(-1)}
-                    >
-                      <FindStepGlyph up />
-                    </button>
-                    <button
-                      type="button"
-                      className="cl-pill-find-step"
-                      disabled={find.hits === 0}
-                      title="Next turn with a match (⏎)"
-                      aria-label="Next turn with a match"
-                      onClick={() => find.onStep(1)}
-                    >
-                      <FindStepGlyph up={false} />
-                    </button>
-                    <button
-                      type="button"
-                      className="cl-pill-find-close"
-                      title="Close find (Esc)"
-                      aria-label="Close find"
-                      onClick={() => {
-                        find.setQuery('');
-                        setFindOpen(false);
-                      }}
-                    >
-                      ✕
-                    </button>
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    className="cl-pill-more"
-                    title="Find in transcript"
-                    aria-label="Find in transcript"
-                    onClick={() => {
-                      setFindOpen(true);
-                      // The box is not in the DOM until this render commits.
-                      requestAnimationFrame(() => findInputRef.current?.focus());
-                    }}
-                  >
-                    <FindGlyph />
-                  </button>
-                )}
-                <span className="cl-pill-div" />
-              </>
-            )}
-            {showTranscriptControls && (
-              <>
-                <div className="cl-seg" aria-label="Transcript detail">
-                  {(['minimal', 'all'] as ChatDetailsFilter[]).map(v => (
-                    <button
-                      key={v}
-                      type="button"
-                      className={density === v ? 'on' : ''}
-                      onClick={() => setDensity(v)}
-                    >
-                      {v === 'minimal' ? 'Min' : 'Full'}
-                    </button>
-                  ))}
-                  {/* The diffs switch lives in the segment: it thins the transcript
-                  the way the density does, one kind of content at a time. A
-                  glyph, not a word — it is a switch, not a third density. */}
-                  <button
-                    type="button"
-                    className={`cl-seg-icon${diffsOpen ? ' on' : ''}`}
-                    aria-pressed={diffsOpen}
-                    title={diffsOpen ? 'Fold the file diffs' : 'Show the file diffs'}
-                    aria-label={diffsOpen ? 'Fold the file diffs' : 'Show the file diffs'}
-                    onClick={onToggleDiffs}
-                  >
-                    <DiffGlyph />
-                  </button>
-                </div>
-                {exportable && <span className="cl-pill-div" />}
-              </>
-            )}
-            {exportable && (
+                <span className="cl-pill-find-count">
+                  {find.query.trim() === ''
+                    ? ''
+                    : find.hits === 0
+                      ? 'none'
+                      : `${find.position > 0 ? `${find.position}/` : ''}${find.hits} turn${
+                          find.hits === 1 ? '' : 's'
+                        }`}
+                </span>
+                <button
+                  type="button"
+                  className="cl-pill-find-step"
+                  disabled={find.hits === 0}
+                  title="Previous turn with a match (⇧⏎)"
+                  aria-label="Previous turn with a match"
+                  onClick={() => find.onStep(-1)}
+                >
+                  <FindStepGlyph up />
+                </button>
+                <button
+                  type="button"
+                  className="cl-pill-find-step"
+                  disabled={find.hits === 0}
+                  title="Next turn with a match (⏎)"
+                  aria-label="Next turn with a match"
+                  onClick={() => find.onStep(1)}
+                >
+                  <FindStepGlyph up={false} />
+                </button>
+                <button
+                  type="button"
+                  className="cl-pill-find-close"
+                  title="Close find (Esc)"
+                  aria-label="Close find"
+                  onClick={() => {
+                    find.setQuery('');
+                    setFindOpen(false);
+                  }}
+                >
+                  ✕
+                </button>
+              </span>
+            ) : (
               <button
                 type="button"
                 className="cl-pill-more"
-                aria-haspopup="menu"
-                aria-expanded={sheet === 'export'}
-                data-on={sheet === 'export' || undefined}
-                title="Export & more"
-                onClick={toggleExport}
+                title="Find in transcript"
+                aria-label="Find in transcript"
+                onClick={() => {
+                  setSheet(null);
+                  setFindOpen(true);
+                  // The box is not in the DOM until this render commits.
+                  requestAnimationFrame(() => findInputRef.current?.focus());
+                }}
               >
-                <ChevronUpGlyph />
+                <FindGlyph />
               </button>
             )}
-          </span>
-        </span>
+          </>
+        )}
+        {showTranscriptControls && (
+          <button
+            ref={viewTriggerRef}
+            type="button"
+            className="cl-pill-more cl-pill-view"
+            aria-expanded={sheet === 'view'}
+            aria-controls={sheet === 'view' ? viewId : undefined}
+            data-on={sheet === 'view' || undefined}
+            onClick={() => {
+              clearVitals();
+              setSheet(current => (current === 'view' ? null : 'view'));
+            }}
+          >
+            View <DockCaretGlyph open={sheet === 'view'} />
+          </button>
+        )}
+        {exportable && (
+          <button
+            type="button"
+            className="cl-pill-more"
+            aria-haspopup="menu"
+            aria-expanded={sheet === 'export'}
+            data-on={sheet === 'export' || undefined}
+            title="Export & more"
+            onClick={toggleExport}
+          >
+            <ChevronUpGlyph />
+          </button>
+        )}
       </div>
     </div>
   );
