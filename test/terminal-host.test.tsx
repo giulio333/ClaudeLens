@@ -21,6 +21,7 @@ vi.mock('../src/components/project/terminal/TerminalMissionControl', async () =>
     project: { hash: string; realPath: string };
     resumeSessionId?: string;
     active?: boolean;
+    onPark: () => void;
     onReport?: (r: InstanceReport) => void;
   }) {
     const [pid, setPid] = useState<number | null>(null);
@@ -38,6 +39,9 @@ vi.mock('../src/components/project/terminal/TerminalMissionControl', async () =>
     }, [onReport, pid, status, props.resumeSessionId]);
     return (
       <div data-testid="mission-control" data-hash={props.project.hash}>
+        <button type="button" onClick={props.onPark}>
+          Back to app
+        </button>
         <TerminalPane
           cwd={props.project.realPath}
           resumeSessionId={props.resumeSessionId}
@@ -105,8 +109,32 @@ afterEach(() => {
   cleanup();
   client.clear();
   bridge.restore();
+  localStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it('keeps the same terminal when Back returns from Mission Control to the project list', async () => {
+  const { default: ProjectOverview } = await import('../src/tabs/ProjectOverview');
+  bridge.api.memory.listProjects.mockResolvedValue(ok([ACME]));
+  localStorage.setItem('cl-pinned-projects', JSON.stringify([ACME.hash]));
+  render(wrap(<ProjectOverview />));
+
+  fireEvent.click(await screen.findByRole('button', { name: /acme/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Open in Claude Code' }));
+  await waitFor(() => expect(kill).toHaveBeenCalledWith('pty-1'));
+  expect(create).toHaveBeenCalledTimes(2);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Back to app' }));
+  expect(await screen.findByRole('heading', { name: 'Sessions' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /in background/ }));
+  expect(kill).not.toHaveBeenCalledWith('pty-2');
+  expect(create).toHaveBeenCalledTimes(2);
+
+  fireEvent.click(await screen.findByRole('button', { name: /^Open acme · New session/ }));
+  expect(screen.getByRole('button', { name: 'Back to app' })).toBeTruthy();
+  expect(kill).not.toHaveBeenCalledWith('pty-2');
+  expect(create).toHaveBeenCalledTimes(2);
 });
 
 function Harness({ projects }: { projects?: Array<{ hash: string; realPath: string }> }) {

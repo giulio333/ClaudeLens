@@ -1124,9 +1124,8 @@ export default function ProjectOverview() {
       />
     </div>
   );
-  // TerminalHost sits at the same place in both branches, so crossing from a
-  // deep view to the editorial chrome never remounts it (which would kill every
-  // parked session).
+  // TerminalHost must be a direct child in both branches. Putting it inside
+  // the file-history provider remounts it on Back and kills parked terminals.
   return (
     <TabAttentionProvider instances={instances} currentId={currentId}>
       <OpenFileHistoryTurn.Provider
@@ -1151,8 +1150,8 @@ export default function ProjectOverview() {
         }}
       >
         {editorial}
-        {terminals}
       </OpenFileHistoryTurn.Provider>
+      {terminals}
       <StatusMirror instances={instances} onRestore={restoreInstance} />
     </TabAttentionProvider>
   );
