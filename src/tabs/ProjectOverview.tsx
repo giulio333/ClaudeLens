@@ -475,6 +475,7 @@ export default function ProjectOverview() {
         memoryTopic: inst.view.memoryTopic,
         historyFile: inst.view.historyFile,
         exchange: inst.view.exchange,
+        sessionsProject: inst.view.sessionsProject,
       }),
     [setView, realProject]
   );
@@ -747,10 +748,10 @@ export default function ProjectOverview() {
             key={view.resumeSession?.filename ?? 'new'}
             project={view.project}
             resumeSession={view.resumeSession}
-            onOpenChat={session =>
-              setView({ type: 'new-chat', project: view.project, resumeSession: session })
+            onOpenChat={session => setView({ ...view, resumeSession: session })}
+            onBack={() =>
+              setView({ type: 'sessions', project: view.sessionsProject ?? view.project })
             }
-            onBack={() => setView({ type: 'sessions', project: view.project })}
           />
         );
       // 'terminal' renders in TerminalHost, outside this switch: a terminal has

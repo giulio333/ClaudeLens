@@ -9,6 +9,7 @@ import {
 } from '../src/components/project/utils';
 import { formatDate } from '../src/components/project/memory/utils';
 import {
+  claudeWorktree,
   homeDirOf,
   homeRelativePath,
   sharedPathPrefix,
@@ -258,6 +259,20 @@ describe('sharedPathPrefix — the part of a duplicate group that carries no sig
 // cartella che *sembra* una home non lo sia.
 // The home a path sits in, told by its shape: what homeRelativePath strips, and
 // what a `~` stands for in a command the Lens context rail reads.
+describe('claudeWorktree', () => {
+  it('finds the parent and preserves the name on Windows', () => {
+    expect(claudeWorktree('C:\\Repos\\App\\.claude\\worktrees\\Fix-Parser')).toEqual({
+      parentPath: 'C:\\Repos\\App',
+      name: 'Fix-Parser',
+    });
+  });
+
+  it('does not claim other layouts or subfolders inside a worktree', () => {
+    expect(claudeWorktree('/repos/app/worktrees/fix-parser')).toBeNull();
+    expect(claudeWorktree('/repos/app/.claude/worktrees/fix-parser/src')).toBeNull();
+  });
+});
+
 describe('homeDirOf', () => {
   it('finds the home of a macOS, Linux or Windows path', () => {
     expect(homeDirOf('/Users/me/Projects/app')).toBe('/Users/me');

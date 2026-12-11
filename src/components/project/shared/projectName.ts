@@ -7,6 +7,14 @@ export function projectDisplayName(realPath: string): string {
   return segments[segments.length - 1] ?? realPath;
 }
 
+export function claudeWorktree(realPath: string): { parentPath: string; name: string } | null {
+  const parts = /^(.*?)([\\/])\.claude\2worktrees\2([^\\/]+)$/.exec(realPath);
+  if (!parts) return null;
+  const [, parent, separator, name] = parts;
+  const parentPath = !parent || /^[A-Za-z]:$/.test(parent) ? parent + separator : parent;
+  return { parentPath, name };
+}
+
 /**
  * Prefisso comune (per segmenti) di un insieme di path — la parte che non
  * distingue. Le cartelle di un gruppo di duplicati condividono il basename (è

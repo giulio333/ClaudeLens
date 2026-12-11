@@ -83,11 +83,14 @@ export type View =
       type: 'new-chat';
       project: { hash: string; realPath: string };
       resumeSession?: SessionSummary;
+      sessionsProject?: { hash: string; realPath: string };
     }
   | {
       type: 'terminal';
       project: { hash: string; realPath: string };
       resumeSessionId?: string;
+      /** Parent project the worktree session was opened from. */
+      sessionsProject?: { hash: string; realPath: string };
       attachJobId?: string;
       from?: 'agents-live' | 'search' | 'memory-topic' | 'exchange' | 'project-files';
       historyFile?: string;

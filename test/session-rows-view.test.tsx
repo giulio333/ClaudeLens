@@ -6,7 +6,7 @@
 // live row claims nothing. The rows read the registry and the tail digest once,
 // for the whole list, and give both subscriptions back when they unmount.
 import { StrictMode } from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ActiveSession, SessionActivity, SessionSummary } from '../src/types';
@@ -15,9 +15,11 @@ import { installFakeElectronAPI, ok, type FakeBridge } from './helpers/fake-elec
 let bridge: FakeBridge;
 let client: QueryClient;
 let SessionRows: typeof import('../src/components/project/overview/ProjectOverviewContent').SessionRows;
+let ProjectView: typeof import('../src/components/project/overview/ProjectOverviewContent').ProjectView;
 
 beforeEach(async () => {
-  ({ SessionRows } = await import('../src/components/project/overview/ProjectOverviewContent'));
+  ({ ProjectView, SessionRows } =
+    await import('../src/components/project/overview/ProjectOverviewContent'));
   bridge = installFakeElectronAPI();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
 });
@@ -118,4 +120,72 @@ it('gives back both live subscriptions when the list unmounts', async () => {
   view.unmount();
   expect(bridge.channels.sessionActivity.listenerCount).toBe(0);
   expect(bridge.channels.activeSessions.listenerCount).toBe(0);
+});
+
+it('lists worktree sessions on the parent and opens or deletes them at their origin', async () => {
+  const project = { hash: '-synthetic-acme', realPath: '/synthetic/acme' };
+  const worktree = {
+    hash: '-synthetic-acme--claude-worktrees-fix-parser',
+    realPath: '/synthetic/acme/.claude/worktrees/fix-parser',
+  };
+  const neighbor = {
+    hash: '-synthetic-acme-next--claude-worktrees-unrelated',
+    realPath: '/synthetic/acme-next/.claude/worktrees/unrelated',
+  };
+  const local = { ...session('local', 'Main session'), estimatedCost: 1.25 };
+  const child = { ...session('child', 'Parser session'), estimatedCost: 9 };
+  local.date = new Date(Date.now() - 3_600_000).toISOString();
+  bridge.api.memory.listProjects.mockResolvedValue(ok([project, worktree, neighbor]));
+  bridge.api.sessions.listByProject.mockImplementation(async hash =>
+    ok(
+      hash === project.hash
+        ? [local]
+        : hash === worktree.hash
+          ? [child]
+          : [session('other', 'Other repository')]
+    )
+  );
+  const onNavigate = vi.fn();
+  render(
+    <StrictMode>
+      <QueryClientProvider client={client}>
+        <ProjectView
+          project={project}
+          section="sessions"
+          onNavigate={onNavigate}
+          onToggleProjectSearch={vi.fn()}
+          onDeleteProject={vi.fn()}
+        />
+      </QueryClientProvider>
+    </StrictMode>
+  );
+
+  const parserRow = (await screen.findByText('Parser session')).closest<HTMLElement>(
+    '[role="button"]'
+  )!;
+  const localRow = screen.getByText('Main session').closest('[role="button"]');
+  expect(parserRow.nextElementSibling).toBe(localRow);
+  expect(within(parserRow).getByText(/fix-parser/)).toBeTruthy();
+  expect(screen.queryByText('Other repository')).toBeNull();
+  expect(screen.getByText('$1.25')).toBeTruthy();
+
+  fireEvent.click(parserRow);
+  expect(onNavigate).toHaveBeenLastCalledWith(
+    expect.objectContaining({ type: 'terminal', project: worktree, resumeSessionId: 'child' })
+  );
+  const actions = within(parserRow).getByRole('button', { name: 'Actions for Parser session' });
+  fireEvent.click(actions);
+  fireEvent.click(screen.getByRole('button', { name: 'Open in chat' }));
+  expect(onNavigate).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      type: 'new-chat',
+      project: worktree,
+      resumeSession: expect.objectContaining({ filename: 'child.jsonl' }),
+    })
+  );
+  fireEvent.click(actions);
+  fireEvent.click(screen.getByRole('button', { name: /Delete session/ }));
+  await waitFor(() => {
+    expect(bridge.api.sessions.getArtifacts).toHaveBeenCalledWith(worktree.hash, 'child.jsonl');
+  });
 });

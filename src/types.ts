@@ -164,6 +164,10 @@ export interface SessionSummary {
   template?: string;
 }
 
+export type ProjectSessionRow = SessionSummary & {
+  worktree?: { project: { hash: string; realPath: string }; name: string };
+};
+
 export interface ExportSaveResult {
   canceled: boolean;
   filePath: string | null;

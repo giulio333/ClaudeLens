@@ -1,6 +1,7 @@
 import type { FileHistory } from '../../electron/modules/file-history';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useQueries, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { claudeWorktree } from '../components/project/shared/projectName';
 import {
   collectMemoryFileChanges,
   type MemoryHistoryTarget,
@@ -41,6 +42,7 @@ import type {
   AdvisorConsult,
   ChatMessage,
   SessionSummary,
+  ProjectSessionRow,
   ConversationSearchRequest,
   ConversationSearchResult,
   ExchangeOutcome,
@@ -795,12 +797,59 @@ export function useProjectRules(realPath: string | null) {
   });
 }
 
-export function useSessionList(hash: string | null) {
-  return useQuery({
+function sessionListQuery(hash: string | null) {
+  return {
     queryKey: ['sessions:project', hash],
     queryFn: () => unwrap(window.electronAPI.sessions.listByProject(hash!)),
     enabled: hash !== null,
+  };
+}
+
+export function useSessionList(hash: string | null) {
+  return useQuery(sessionListQuery(hash));
+}
+
+const EMPTY_SESSION_ROWS: ProjectSessionRow[] = [];
+
+// Each query is still scoped to the transcript's own project. Only the project
+// session lists combine the results, so analytics and other consumers stay local.
+export function useProjectSessionRows(
+  project: { hash: string; realPath: string },
+  includeWorktrees = true
+) {
+  const { data: projects } = useMemoryProjects();
+  const { data: ownSessions = EMPTY_SESSION_ROWS } = useSessionList(project.hash);
+  const worktrees = useMemo(
+    () =>
+      includeWorktrees
+        ? (projects ?? []).flatMap(p => {
+            const worktree = claudeWorktree(p.realPath);
+            return worktree?.parentPath === project.realPath
+              ? [{ project: p, name: worktree.name }]
+              : [];
+          })
+        : [],
+    [projects, project.realPath, includeWorktrees]
+  );
+  const combine = useCallback(
+    (results: { data?: SessionSummary[] }[]) =>
+      results.flatMap(({ data }, i) => (data ?? []).map(s => ({ ...s, worktree: worktrees[i] }))),
+    [worktrees]
+  );
+  const worktreeRows = useQueries({
+    queries: worktrees.map(w => sessionListQuery(w.project.hash)),
+    combine,
   });
+  const rows = useMemo<ProjectSessionRow[]>(
+    () =>
+      worktreeRows.length === 0
+        ? ownSessions
+        : [...ownSessions, ...worktreeRows].sort(
+            (a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0)
+          ),
+    [ownSessions, worktreeRows]
+  );
+  return { rows, ownSessions };
 }
 
 /**

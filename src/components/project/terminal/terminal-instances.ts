@@ -83,7 +83,7 @@ function hasEnded(report: InstanceReport): boolean {
 
 /** Where Back goes from a terminal: the place it was opened from. */
 export function exitViewFor(v: TerminalView): View {
-  const sessions: View = { type: 'sessions', project: v.project };
+  const sessions: View = { type: 'sessions', project: v.sessionsProject ?? v.project };
   switch (v.from) {
     case 'agents-live':
       return { type: 'agents-live', project: v.project };

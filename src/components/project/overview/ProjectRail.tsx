@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
-  useSessionList,
+  useProjectSessionRows,
   useMemoryProject,
   useAllSkills,
   useProjectAgents,
@@ -65,7 +65,7 @@ export function ProjectRail({
   onNavigate: (v: View) => void;
   onToggleProjectSearch: (anchor: HTMLElement) => void;
 }) {
-  const { data: sessions = [] } = useSessionList(project.hash);
+  const { rows: sessions } = useProjectSessionRows(project);
   const { data: memory } = useMemoryProject(project.hash);
   const { data: skills = [] } = useAllSkills(project.realPath);
   const { data: projectAgents = [] } = useProjectAgents(project.realPath);

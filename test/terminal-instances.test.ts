@@ -377,6 +377,16 @@ describe('exitViewFor / parkTargetFor', () => {
       expect(parkTargetFor(v)).toEqual({ type: 'sessions', project: ACME });
     }
   });
+
+  it('returns to the parent session list when a worktree terminal was opened there', () => {
+    const worktree = {
+      hash: '-synthetic-acme--claude-worktrees-fix',
+      realPath: '/synthetic/acme/.claude/worktrees/fix',
+    };
+    const v = resume('s', { project: worktree, sessionsProject: ACME });
+    expect(exitViewFor(v)).toEqual({ type: 'sessions', project: ACME });
+    expect(parkTargetFor(v)).toEqual({ type: 'sessions', project: ACME });
+  });
 });
 
 describe('chipTone', () => {

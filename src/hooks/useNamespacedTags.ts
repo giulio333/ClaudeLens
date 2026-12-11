@@ -34,12 +34,13 @@ function normalize(raw: string): string {
 export type NamespacedTagsApi = {
   tags: NamespacedTag[];
   tagCounts: Record<string, number>;
-  tagsFor: (filename: string) => string[];
+  tagsFor: (filename: string, namespace?: string) => string[];
+  tagsIn: (namespace?: string) => NamespacedTag[];
   createTag: (rawName: string) => string | null;
   deleteTag: (name: string) => void;
   renameTag: (oldName: string, rawNewName: string) => boolean;
-  toggleTag: (filename: string, rawName: string) => void;
-  removeTagFromItem: (filename: string, name: string) => void;
+  toggleTag: (filename: string, rawName: string, namespace?: string) => void;
+  removeTagFromItem: (filename: string, name: string, namespace?: string) => void;
 };
 
 export function useNamespacedTags(
@@ -97,11 +98,11 @@ export function useNamespacedTags(
   // Read-modify-write a single project's state, always re-reading from storage
   // first (matching the legacy `update`: concurrent writers don't clobber).
   const update = useCallback(
-    (updater: (prev: ProjectTagState) => ProjectTagState) => {
+    (updater: (prev: ProjectTagState) => ProjectTagState, namespace = projectHash) => {
       const current = read();
-      const prev = current[projectHash] ?? emptyProject();
+      const prev = current[namespace] ?? emptyProject();
       const next = updater(prev);
-      const updated = { ...current, [projectHash]: next };
+      const updated = { ...current, [namespace]: next };
       commit(updated);
     },
     [read, commit, projectHash, emptyProject]
@@ -162,10 +163,20 @@ export function useNamespacedTags(
     [update, itemsOf, itemsField]
   );
 
-  const tagsFor = useCallback((filename: string): string[] => items[filename] ?? [], [items]);
+  const tagsFor = useCallback(
+    (filename: string, namespace = projectHash): string[] => {
+      const state = root[namespace];
+      return state ? (itemsOf(state)[filename] ?? []) : [];
+    },
+    [root, projectHash, itemsOf]
+  );
+  const tagsIn = useCallback(
+    (namespace = projectHash): NamespacedTag[] => root[namespace]?.tags ?? [],
+    [root, projectHash]
+  );
 
   const toggleTag = useCallback(
-    (filename: string, rawName: string) => {
+    (filename: string, rawName: string, namespace?: string) => {
       const name = normalize(rawName);
       if (!name) return;
       update(prev => {
@@ -182,13 +193,13 @@ export function useNamespacedTags(
         if (nextList.length === 0) delete nextItems[filename];
         else nextItems[filename] = nextList;
         return { tags: nextTags, [itemsField]: nextItems } as ProjectTagState;
-      });
+      }, namespace);
     },
     [update, itemsOf, itemsField]
   );
 
   const removeTagFromItem = useCallback(
-    (filename: string, name: string) => {
+    (filename: string, name: string, namespace?: string) => {
       update(prev => {
         const prevItems = itemsOf(prev);
         const current = prevItems[filename] ?? [];
@@ -198,7 +209,7 @@ export function useNamespacedTags(
         if (nextList.length === 0) delete nextItems[filename];
         else nextItems[filename] = nextList;
         return { ...prev, [itemsField]: nextItems } as ProjectTagState;
-      });
+      }, namespace);
     },
     [update, itemsOf, itemsField]
   );
@@ -207,6 +218,7 @@ export function useNamespacedTags(
     tags,
     tagCounts,
     tagsFor,
+    tagsIn,
     createTag,
     deleteTag,
     renameTag,

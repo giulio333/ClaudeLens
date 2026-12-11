@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, McpServer, ProjectCost, SessionSummary, Skill } from '../../../types';
 import { fmtModel, sessionTitle } from '../utils';
-import { homeRelativePath, projectDisplayName } from './projectName';
+import { claudeWorktree, homeRelativePath, projectDisplayName } from './projectName';
 import { PROJECT_PURGE_ENABLED } from './project-purge';
 import { isSearchTrigger } from './searchTrigger';
 
@@ -21,6 +21,7 @@ type ProjectRow = {
   meta: string;
   pinned: boolean;
   current: boolean;
+  worktreeOf?: string;
 };
 
 type EntityRow =
@@ -259,6 +260,7 @@ export function SearchPopover({
     const projectRows = sortedByName(projects.filter(matchesProject), projectName).map(
       (p): ProjectRow => {
         const cost = costByHash.get(p.hash);
+        const worktree = claudeWorktree(p.realPath);
         return {
           kind: 'project',
           key: `project:${p.hash}`,
@@ -268,6 +270,7 @@ export function SearchPopover({
           meta: `${cost?.sessionsCount ?? 0} sessions`,
           pinned: pinned.has(p.hash),
           current: p.hash === currentHash,
+          worktreeOf: worktree ? projectDisplayName(worktree.parentPath) : undefined,
         };
       }
     );
@@ -702,7 +705,10 @@ function ProjectSearchItem({
       <span className="pname-line">
         <span className="pname">{row.title}</span>
         <span className="pdot" />
-        <span className="ppath">{homeRelativePath(row.detail)}</span>
+        <span className="ppath" title={row.detail}>
+          {row.worktreeOf && 'Worktree of ' + row.worktreeOf + ' · '}
+          {homeRelativePath(row.detail)}
+        </span>
       </span>
       <span className="pmeta">
         <b>{row.meta.split(' ')[0]}</b> {row.meta.split(' ').slice(1).join(' ')}

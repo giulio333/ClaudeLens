@@ -11,7 +11,7 @@ import {
 import { createPortal } from 'react-dom';
 import {
   useMemoryProject,
-  useSessionList,
+  useProjectSessionRows,
   useProjectRules,
   useGlobalMcp,
   useAllSkills,
@@ -32,12 +32,12 @@ import {
   formatTokens,
   buildModelMix,
 } from '../utils';
-import type { SessionSummary, MemoryTopic } from '../../../types';
+import type { SessionSummary, ProjectSessionRow, MemoryTopic } from '../../../types';
 import { ProjectDescription } from './ProjectDescription';
 import { McpServerGrid } from '../mcp/McpServerGrid';
 import { AgentsLiveView } from '../agents-live/AgentsLiveView';
 import { TasksSection } from '../tasks/TasksSection';
-import { projectDisplayName } from '../shared/projectName';
+import { claudeWorktree, projectDisplayName } from '../shared/projectName';
 import { EmptyState } from '../shared/EmptyState';
 import { ReadoutShell, ReadoutCell, ReadoutPart, ReadoutRule } from '../shared/ReadoutCard';
 import { READOUT_RAMP } from '../shared/readout';
@@ -239,7 +239,10 @@ export function ProjectView({
   // the relations the topics declare between each other via [[wikilinks]].
   const [memLayout, setMemLayout] = useState<'list' | 'graph'>('list');
   const { data: memory } = useMemoryProject(project.hash);
-  const { data: sessions = [] } = useSessionList(project.hash);
+  const { ownSessions, rows: sessions } = useProjectSessionRows(
+    project,
+    section === 'overview' || section === 'sessions'
+  );
   const { data: rules = [] } = useProjectRules(project.realPath);
   const { data: mcpData } = useGlobalMcp();
   const { data: allSkills = [] } = useAllSkills(project.realPath);
@@ -293,6 +296,7 @@ export function ProjectView({
 
   // ── Derived ──
   const projectName = projectDisplayName(project.realPath);
+  const worktree = claudeWorktree(project.realPath);
   // Teams is an operational view rather than a project landing page. It keeps
   // the project controls in a compact context bar so the team roster is visible
   // in the first viewport.
@@ -300,11 +304,11 @@ export function ProjectView({
   const retentionDays = normalizeRetentionDays(cleanupDays);
   const statsSessions = useMemo(() => {
     const cutoff = nowMs - retentionDays * DAY_MS;
-    return sessions.filter(s => {
+    return ownSessions.filter(s => {
       const t = new Date(s.date).getTime();
       return !isNaN(t) && t >= cutoff && t <= nowMs;
     });
-  }, [sessions, retentionDays, nowMs]);
+  }, [ownSessions, retentionDays, nowMs]);
   const sessionCount = statsSessions.length;
   const totalTokens = statsSessions.reduce((s, x) => s + x.totalTokens, 0);
   const totalCost = statsSessions.reduce((s, x) => s + x.estimatedCost, 0);
@@ -328,37 +332,51 @@ export function ProjectView({
       cacheShare: total > 0 ? (cacheRead / total) * 100 : 0,
     };
   }, [statsSessions]);
-  const lastActive = sessions[0]?.date;
+  const lastActive = ownSessions[0]?.date;
   const modelMix = useMemo(() => buildModelMix(statsSessions), [statsSessions]);
 
-  const pinnedSessions = useMemo(
-    () => sessions.filter(s => isSessionPinned(project.hash, s.filename)),
-    [sessions, project.hash, isSessionPinned]
+  const rowIsPinned = useCallback(
+    (s: ProjectSessionRow) => isSessionPinned(s.worktree?.project.hash ?? project.hash, s.filename),
+    [isSessionPinned, project.hash]
   );
+  const pinnedSessions = useMemo(() => sessions.filter(rowIsPinned), [sessions, rowIsPinned]);
   const hasPinnedSession = pinnedSessions.length > 0;
   // Pinned sessions live exclusively in their own section; the regular list
   // shows only the unpinned ones so a pinned session never appears twice.
   const unpinnedSessions = useMemo(
-    () => sessions.filter(s => !isSessionPinned(project.hash, s.filename)),
-    [sessions, project.hash, isSessionPinned]
+    () => sessions.filter(s => !rowIsPinned(s)),
+    [sessions, rowIsPinned]
   );
   // Effective tag filter: a selection whose tag was deleted is treated as no
   // filter (derived, not an effect, so it can never get stuck on a stale tag).
   const activeTag = tagFilter && projectTags.some(t => t.name === tagFilter) ? tagFilter : null;
   const visibleSessions = useMemo(() => {
     if (!activeTag) return unpinnedSessions;
-    return unpinnedSessions.filter(s => tagsForSession(s.filename).includes(activeTag));
+    return unpinnedSessions.filter(s =>
+      tagsForSession(s.filename, s.worktree?.project.hash).includes(activeTag)
+    );
   }, [unpinnedSessions, activeTag, tagsForSession]);
+  const listTagCounts = useMemo(() => {
+    const counts = { ...tagCounts };
+    for (const s of sessions) {
+      if (!s.worktree) continue;
+      for (const tag of tagsForSession(s.filename, s.worktree.project.hash)) {
+        counts[tag] = (counts[tag] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [sessions, tagCounts, tagsForSession]);
 
   // Stable navigation callbacks shared by every session list: onNavigate is
   // setView (stable) and `project` is stable for this view's lifetime (ProjectView
   // is keyed by project hash upstream), so the rows' memo never breaks on them.
   const openTerminal = useCallback(
-    (s: SessionSummary) =>
+    (s: ProjectSessionRow) =>
       onNavigate({
         type: 'terminal',
-        project,
+        project: s.worktree?.project ?? project,
         resumeSessionId: s.filename.replace(/\.jsonl$/, ''),
+        ...(s.worktree && { sessionsProject: project }),
       }),
     [onNavigate, project]
   );
@@ -366,7 +384,13 @@ export function ProjectView({
     // The row's "Chat" action goes straight to the live SDK chat (resume mode,
     // composer at the bottom) — LiveChatView locks the composer itself when the
     // session is currently live in a terminal.
-    (s: SessionSummary) => onNavigate({ type: 'new-chat', project, resumeSession: s }),
+    (s: ProjectSessionRow) =>
+      onNavigate({
+        type: 'new-chat',
+        project: s.worktree?.project ?? project,
+        resumeSession: s,
+        ...(s.worktree && { sessionsProject: project }),
+      }),
     [onNavigate, project]
   );
 
@@ -571,8 +595,8 @@ export function ProjectView({
   // the one list the project opens on. Each row still says how old it is, so a
   // three-week-old pin in the top slot no longer reads as the last activity.
   const landingSessions = useMemo(
-    () => orderLanding(sessions, s => isSessionPinned(project.hash, s.filename), LANDING_SESSIONS),
-    [sessions, project.hash, isSessionPinned]
+    () => orderLanding(sessions, rowIsPinned, LANDING_SESSIONS),
+    [sessions, rowIsPinned]
   );
 
   const enabledMcp = useMemo(() => {
@@ -640,7 +664,8 @@ export function ProjectView({
               string that would not resolve, printed in the one place the page
               claims to say where the project lives. */}
           <span title={project.realPath}>
-            Project · <span className="path">{project.realPath}</span>
+            {worktree ? 'Worktree of ' + projectDisplayName(worktree.parentPath) : 'Project'} ·{' '}
+            <span className="path">{project.realPath}</span>
           </span>
           {isTeamsSection && <span className="cl-hero-section-label">Teams</span>}
           <button
@@ -908,7 +933,7 @@ export function ProjectView({
                   next to "Open in Claude Code". */}
               <TagBar
                 tags={projectTags}
-                counts={tagCounts}
+                counts={listTagCounts}
                 activeTag={activeTag}
                 totalCount={sessions.length}
                 onSelect={setTagFilter}
@@ -1536,11 +1561,11 @@ function PinnedSessionsSection({
   onOpenChat,
   style,
 }: {
-  sessions: SessionSummary[];
+  sessions: ProjectSessionRow[];
   projectHash: string;
   cleanupDays: number;
-  onOpen: (s: SessionSummary) => void;
-  onOpenChat: (s: SessionSummary) => void;
+  onOpen: (s: ProjectSessionRow) => void;
+  onOpenChat: (s: ProjectSessionRow) => void;
   style?: CSSProperties;
 }) {
   if (sessions.length === 0) return null;
@@ -1562,7 +1587,7 @@ function PinnedSessionsSection({
 }
 
 type SessionRowProps = {
-  session: SessionSummary;
+  session: ProjectSessionRow;
   pinned: boolean;
   live: boolean;
   // What a live session is doing, from the registry and its tail digest
@@ -1575,12 +1600,12 @@ type SessionRowProps = {
   tags: string[];
   cleanupDays: number;
   pickerOpen: boolean;
-  onOpen: (s: SessionSummary) => void;
-  onOpenChat: (s: SessionSummary) => void;
-  onTogglePin: (filename: string) => void;
-  onAddTag: (filename: string, rect: DOMRect) => void;
-  onRemoveTag: (filename: string, tag: string) => void;
-  onDelete: (s: SessionSummary) => void;
+  onOpen: (s: ProjectSessionRow) => void;
+  onOpenChat: (s: ProjectSessionRow) => void;
+  onTogglePin: (s: ProjectSessionRow) => void;
+  onAddTag: (s: ProjectSessionRow, rect: DOMRect) => void;
+  onRemoveTag: (s: ProjectSessionRow, tag: string) => void;
+  onDelete: (s: ProjectSessionRow) => void;
 };
 
 // The session list re-renders on every active-sessions heartbeat and every
@@ -1654,7 +1679,7 @@ const SessionRow = memo(function SessionRow({
         aria-label={pinned ? 'Unpin session' : 'Pin session'}
         onClick={e => {
           e.stopPropagation();
-          onTogglePin(s.filename);
+          onTogglePin(s);
         }}
         onKeyDown={e => e.stopPropagation()}
       >
@@ -1690,7 +1715,7 @@ const SessionRow = memo(function SessionRow({
                   variant="plain"
                   tone="soft"
                   removable
-                  onRemove={() => onRemoveTag(s.filename, t)}
+                  onRemove={() => onRemoveTag(s, t)}
                 />
               ))}
             </span>
@@ -1701,6 +1726,11 @@ const SessionRow = memo(function SessionRow({
         <span className={`cl-srow-sub model ${fam}`}>
           <span className="dot" />
           <span className="name">{s.model ? fmtModel(s.model) : '—'}</span>
+          {s.worktree && (
+            <span className="txt" title={s.worktree.project.realPath}>
+              Worktree · {s.worktree.name}
+            </span>
+          )}
           {liveLine && (
             <span className={`act${liveWaiting ? ' is-waiting' : ''}`} title={liveLine}>
               <span className="act-dot" />
@@ -1725,8 +1755,8 @@ const SessionRow = memo(function SessionRow({
         pinned={pinned}
         pickerOpen={pickerOpen}
         onOpenChat={() => onOpenChat(s)}
-        onAddTag={rect => onAddTag(s.filename, rect)}
-        onTogglePin={() => onTogglePin(s.filename)}
+        onAddTag={rect => onAddTag(s, rect)}
+        onTogglePin={() => onTogglePin(s)}
         onDelete={() => onDelete(s)}
       />
     </div>
@@ -1741,11 +1771,11 @@ export function SessionRows({
   onOpenChat,
   pageSize,
 }: {
-  sessions: SessionSummary[];
+  sessions: ProjectSessionRow[];
   projectHash: string;
   cleanupDays: number;
-  onOpen: (s: SessionSummary) => void;
-  onOpenChat: (s: SessionSummary) => void;
+  onOpen: (s: ProjectSessionRow) => void;
+  onOpenChat: (s: ProjectSessionRow) => void;
   // When set, only the first `pageSize` rows mount, behind a "Show more" button
   // (the full Sessions view, with hundreds of rows). Omitted for the small
   // pinned/preview lists, which render in full.
@@ -1768,14 +1798,13 @@ export function SessionRows({
     const id = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(id);
   }, []);
-  const {
-    tags: allTags,
-    tagsForSession,
-    toggleTagOnSession,
-    removeTagFromSession,
-  } = useSessionTags(projectHash);
-  const [pickerFor, setPickerFor] = useState<{ filename: string; rect: DOMRect } | null>(null);
-  const [deleteFor, setDeleteFor] = useState<SessionSummary | null>(null);
+  const { tagsIn, tagsForSession, toggleTagOnSession, removeTagFromSession } =
+    useSessionTags(projectHash);
+  const [pickerFor, setPickerFor] = useState<{ session: ProjectSessionRow; rect: DOMRect } | null>(
+    null
+  );
+  const [deleteFor, setDeleteFor] = useState<ProjectSessionRow | null>(null);
+  const pickerHash = pickerFor?.session.worktree?.project.hash ?? projectHash;
 
   // Progressive rendering: cap mounted rows when a pageSize is given. The list is
   // remounted (keyed by project + tag filter at the call site) when its identity
@@ -1786,18 +1815,19 @@ export function SessionRows({
   // ProjectView), so they pass straight to the memoized rows; the rest wrap
   // stable hook fns / setState.
   const handleTogglePin = useCallback(
-    (filename: string) => togglePin(projectHash, filename),
+    (s: ProjectSessionRow) => togglePin(s.worktree?.project.hash ?? projectHash, s.filename),
     [togglePin, projectHash]
   );
   const handleAddTag = useCallback(
-    (filename: string, rect: DOMRect) => setPickerFor({ filename, rect }),
+    (session: ProjectSessionRow, rect: DOMRect) => setPickerFor({ session, rect }),
     []
   );
   const handleRemoveTag = useCallback(
-    (filename: string, tag: string) => removeTagFromSession(filename, tag),
+    (s: ProjectSessionRow, tag: string) =>
+      removeTagFromSession(s.filename, tag, s.worktree?.project.hash),
     [removeTagFromSession]
   );
-  const handleDelete = useCallback((s: SessionSummary) => setDeleteFor(s), []);
+  const handleDelete = useCallback((s: ProjectSessionRow) => setDeleteFor(s), []);
 
   if (sessions.length === 0) return <div className="cl-empty">No sessions yet.</div>;
 
@@ -1808,20 +1838,21 @@ export function SessionRows({
     <div className="cl-srows">
       {visible.map(s => {
         const id = s.filename.replace(/\.jsonl$/, '');
+        const hash = s.worktree?.project.hash ?? projectHash;
         const entry = liveById.get(id);
         const line = liveActivityLine(entry, activityById.get(id));
         return (
           <SessionRow
-            key={s.filename}
+            key={hash + ':' + s.filename}
             session={s}
-            pinned={isPinned(projectHash, s.filename)}
+            pinned={isPinned(hash, s.filename)}
             live={!!entry}
             liveLine={line?.text ?? null}
             liveWaiting={line?.waiting ?? false}
             now={now}
-            tags={tagsForSession(s.filename)}
+            tags={tagsForSession(s.filename, hash)}
             cleanupDays={cleanupDays}
-            pickerOpen={pickerFor?.filename === s.filename}
+            pickerOpen={pickerHash === hash && pickerFor?.session.filename === s.filename}
             onOpen={onOpen}
             onOpenChat={onOpenChat}
             onTogglePin={handleTogglePin}
@@ -1853,15 +1884,15 @@ export function SessionRows({
       {pickerFor && (
         <TagPicker
           anchorRect={pickerFor.rect}
-          allTags={allTags}
-          selected={tagsForSession(pickerFor.filename)}
-          onToggle={name => toggleTagOnSession(pickerFor.filename, name)}
+          allTags={tagsIn(pickerHash)}
+          selected={tagsForSession(pickerFor.session.filename, pickerHash)}
+          onToggle={name => toggleTagOnSession(pickerFor.session.filename, name, pickerHash)}
           onClose={() => setPickerFor(null)}
         />
       )}
       {deleteFor && (
         <DeleteSessionDialog
-          hash={projectHash}
+          hash={deleteFor.worktree?.project.hash ?? projectHash}
           sessionFilename={deleteFor.filename}
           title={sessionTitle(deleteFor)}
           onCancel={() => setDeleteFor(null)}
