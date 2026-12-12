@@ -1,7 +1,7 @@
 {
   "name": "claudelens-app",
   "version": "2.2.47",
-  "claudeCodeVersion": "2.1.334",
+  "claudeCodeVersion": "2.1.346",
   "remoteMinClaudeCodeVersion": "2.1.281",
   "description": "ClaudeLens — GUI for Claude Code data",
   "author": "Giulio Di Giamberardino",
