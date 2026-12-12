@@ -60,18 +60,18 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     version: '2.2.47',
     highlights: [
       {
-        title: 'Smaller tool windows',
+        title: 'Follow file and memory changes',
         description:
-          'Minimize individual command and file windows with the yellow light, and use the green light to open them fullscreen.',
-        where: 'Lens · Full mode · command and file windows',
-        visual: 'tool-windows',
+          'Review file activity and memory history, open available diffs, and jump to the transcript turn behind a change.',
+        where: 'Mission Control · Files and Memory',
+        visual: 'file-changes',
       },
       {
-        title: 'Start writing from the Lens',
+        title: 'See context and spend in chat',
         description:
-          'Typing in the Lens can start the session’s terminal and keeps your text as an editable draft until it is ready, without sending it.',
-        where: 'Mission Control · Lens',
-        visual: 'view-switch',
+          'Check how much context the current session is using and open a breakdown of its token usage and spend.',
+        where: 'Chat · context and spend controls',
+        visual: 'chat-pill',
       },
     ],
   },
