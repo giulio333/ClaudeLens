@@ -13,12 +13,12 @@ Closes #
 
 <!--
 Steps a reviewer can follow against their own ~/.claude/ data.
-Hooks and pure modules are covered by `npm test`; layout and styling are not,
-so visual changes still need a manual pass.
+For visual changes, include steps to check the layout and styling manually.
 -->
 
 ## Checklist
 
+- [ ] `npm run format:check` passes
 - [ ] `npm run typecheck` passes
 - [ ] `npm run lint` passes
 - [ ] `npm test` passes

@@ -6,7 +6,7 @@ Participation in this project is covered by our [Code of Conduct](CODE_OF_CONDUC
 
 ## Prerequisites
 
-- **Node 22** (CI runs on Node 22)
+- **Node 22 or later** (CI runs on Node 22 and 24)
 - **npm**
 - **[Claude Code](https://claude.ai/code)** installed and used at least once, so that `~/.claude/` exists with real data to render.
 - **An OS to develop on** — macOS is the primary target (packaging produces a `.dmg`); Linux (AppImage) and Windows (NSIS) are supported as experimental and are built by CI on every release.
@@ -14,7 +14,7 @@ Participation in this project is covered by our [Code of Conduct](CODE_OF_CONDUC
 ## Local development
 
 ```bash
-npm install
+npm ci
 npm run dev      # Vite dev server + Electron in parallel
 ```
 
@@ -22,18 +22,18 @@ npm run dev      # Vite dev server + Electron in parallel
 
 ## Useful scripts
 
-| Script                   | Description                                              |
-| ------------------------ | -------------------------------------------------------- |
-| `npm run dev`            | Vite dev server + Electron in parallel                   |
-| `npm run build`          | Compile the Electron main process (tsc) + Vite build     |
-| `npm run typecheck`      | Type-check both tsconfigs (renderer + electron), no emit |
-| `npm run lint`           | Run ESLint over the repo                                 |
-| `npm run lint:fix`       | Run ESLint and auto-fix                                  |
-| `npm run format`         | Format the repo with Prettier                            |
-| `npm run format:check`   | Check Prettier formatting without writing                |
-| `npm test`               | Run the Vitest suite once                                |
-| `npm run test:watch`     | Run Vitest in watch mode                                 |
-| `npm run electron:build` | Package a distributable macOS `.dmg`                     |
+| Script                   | Description                                                         |
+| ------------------------ | ------------------------------------------------------------------- |
+| `npm run dev`            | Vite dev server + Electron in parallel                              |
+| `npm run build`          | Compile the Electron main process (tsc) + Vite build                |
+| `npm run typecheck`      | Type-check the renderer, Electron, and tests without emitting files |
+| `npm run lint`           | Run ESLint over the repo                                            |
+| `npm run lint:fix`       | Run ESLint and auto-fix                                             |
+| `npm run format`         | Format the repo with Prettier                                       |
+| `npm run format:check`   | Check Prettier formatting without writing                           |
+| `npm test`               | Run the Vitest suite once                                           |
+| `npm run test:watch`     | Run Vitest in watch mode                                            |
+| `npm run electron:build` | Package a distributable macOS `.dmg`                                |
 
 ## Project structure
 
@@ -44,16 +44,16 @@ See [`CLAUDE.md`](CLAUDE.md) for the detailed architecture: IPC namespaces, the 
 
 ## Code style
 
-- **ESLint + Prettier.** Run `npm run lint` before opening a PR (CI enforces it).
-- The repo is **not** fully Prettier-clean yet, so `npm run format` would reformat hundreds of unrelated files. Format only what you touched: `npx prettier --write <your files>`.
+- Run `npm run format:check` and `npm run lint` before opening a PR. CI rejects formatting differences and lint warnings.
+- To format only the files you changed, run `npx prettier --write <files>`.
 - Keep functions small and use meaningful names.
 - Add comments only for non-obvious logic.
 
 ## Testing
 
-- **Vitest** drives the automated suite (`npm test`). Unit tests live under `test/` and cover the pure backend modules.
-- When you add or change a pure module, add tests for it.
-- There are **no automated UI tests** — validate UI changes manually with `npm run dev` against your real `~/.claude/` data.
+- **Vitest** runs backend and renderer tests under `test/`. Use `npm test -- <file>` to run a specific test file.
+- Add or update tests when you change a pure backend module or a renderer hook that manages stream or cache state. See the [testing guidance](CLAUDE.md#tests) for renderer setup and integration-test examples.
+- For visual changes, also check the layout and styling with `npm run dev`.
 
 ## Reporting bugs and requesting features
 
@@ -63,15 +63,9 @@ See [`CLAUDE.md`](CLAUDE.md) for the detailed architecture: IPC namespaces, the 
 
 ## Pull requests
 
-Work happens on `main`. The [PR template](.github/pull_request_template.md) carries the checklist; before opening a PR, make sure locally:
+Use the [PR checklist](.github/pull_request_template.md) to verify changes locally before opening a PR.
 
-- [ ] `npm run typecheck` passes
-- [ ] `npm run lint` passes
-- [ ] `npm test` passes
-- [ ] `npm run build` passes
-- [ ] UI changes validated manually via `npm run dev`
-
-CI runs typecheck, lint, test, and build on every push and PR — it must be **green** before merge. A separate CI job spawns the real `claude` CLI through node-pty on Linux, macOS, and Windows to guard the embedded terminal.
+[CI](.github/workflows/ci.yml) runs formatting, type checking, linting, tests, and the build on pushes to `main` and on PRs. It also checks that the real `claude` CLI launches through `node-pty` on Linux, macOS, and Windows and that the Electron app packages on Linux. CI must pass before merging.
 
 **Commit and PR conventions:**
 
