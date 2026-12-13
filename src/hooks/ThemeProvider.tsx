@@ -70,9 +70,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const resolved: ResolvedTheme = preference === 'system' ? systemResolved : preference;
 
-  // Apply the resolved theme to <html>, and persist the *preference* (so a
-  // 'system' choice survives reloads) to both localStorage and the on-disk
-  // prefs store. localStorage is the synchronous cache; disk is durable.
+  // Keep the document and local cache in sync, also when the OS theme changes.
+  // Only an explicit edit writes to disk. Startup and hydration render cached
+  // values that could be older than the current on-disk preference.
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', resolved);
     try {
@@ -80,13 +80,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
-    persistToDisk(STORAGE_KEY, preference);
   }, [resolved, preference]);
+
+  function setPreference(next: ThemePreference) {
+    setPreferenceState(next);
+    persistToDisk(STORAGE_KEY, next);
+  }
 
   const value: ThemeContextValue = {
     preference,
     resolved,
-    setPreference: setPreferenceState,
+    setPreference,
   };
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
