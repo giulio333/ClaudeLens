@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
+import { searchSessions } from '../electron/modules/session-search';
 import {
   compactBoundaryNote,
   compactSummaryBody,
@@ -164,6 +165,20 @@ function texts(messages: Awaited<ReturnType<typeof readChatSessionViaSdk>>): str
 }
 
 describe('a compacted session, read through the SDK', () => {
+  it('keeps a search hit from before compaction addressable in Lens by UUID', async () => {
+    const results = await searchSessions(join(home, '.claude', 'projects'), {
+      text: 'first answer',
+    });
+    const [result] = results.results;
+    expect(result?.sessionId).toBe(SESSION_ID);
+    expect(result.hits.map(hit => hit.messageUuid)).toEqual(['a1']);
+
+    const messages = await readChatSessionViaSdk(SESSION_ID, source);
+    expect(messages.find(message => message.uuid === result.hits[0].messageUuid)?.role).toBe(
+      'assistant'
+    );
+  });
+
   it('never shows the summary written for the model', async () => {
     const all = texts(await readChatSessionViaSdk(SESSION_ID, source));
 
