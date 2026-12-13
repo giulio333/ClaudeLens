@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { usePinnedSessions } from '../../../hooks/usePinnedSessions';
 import { useSessionTags } from '../../../hooks/useSessionTags';
 import { PinIcon } from '../shared/SearchPopover';
@@ -22,7 +22,12 @@ export function SessionHeaderMenu({
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const firstActionRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
+
+  useLayoutEffect(() => {
+    if (open) firstActionRef.current?.focus({ preventScroll: true });
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -31,8 +36,9 @@ export function SessionHeaderMenu({
     }
     function dismissOnEscape(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
       setOpen(false);
-      triggerRef.current?.focus();
+      triggerRef.current?.focus({ preventScroll: true });
     }
     document.addEventListener('mousedown', dismissOutside);
     document.addEventListener('keydown', dismissOnEscape);
@@ -43,7 +49,21 @@ export function SessionHeaderMenu({
   }, [open]);
 
   return (
-    <div ref={rootRef} className="relative">
+    <div
+      ref={rootRef}
+      className="relative"
+      onBlur={event => {
+        const next = event.relatedTarget;
+        // The tag action menu is a portal owned by a chip inside this panel.
+        if (
+          next instanceof Element &&
+          !rootRef.current?.contains(next) &&
+          !next.closest('#cl-tag-menu-root')
+        ) {
+          setOpen(false);
+        }
+      }}
+    >
       <button
         ref={triggerRef}
         type="button"
@@ -63,6 +83,7 @@ export function SessionHeaderMenu({
           aria-label="Session actions"
         >
           <button
+            ref={firstActionRef}
             type="button"
             className="cl-menu-item"
             onClick={() => {

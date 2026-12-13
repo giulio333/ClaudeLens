@@ -54,6 +54,15 @@ export function MessageActionsMenu({ onExport }: { onExport: () => void }) {
   return (
     <div
       className="cl-turn-actions"
+      onBlur={event => {
+        const next = event.relatedTarget;
+        if (
+          next !== triggerRef.current &&
+          !(next instanceof Node && menuRef.current?.contains(next))
+        ) {
+          setOpen(false);
+        }
+      }}
       onKeyDown={event => {
         if (!open || event.key !== 'Escape') return;
         event.preventDefault();
@@ -86,9 +95,6 @@ export function MessageActionsMenu({ onExport }: { onExport: () => void }) {
               ref={actionRef}
               type="button"
               className="cl-menu-item"
-              onBlur={event => {
-                if (event.relatedTarget !== triggerRef.current) setOpen(false);
-              }}
               onClick={() => {
                 closeAndRestoreFocus();
                 onExport();
