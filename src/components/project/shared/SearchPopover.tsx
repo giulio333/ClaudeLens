@@ -4,6 +4,7 @@ import { fmtModel, sessionTitle } from '../utils';
 import { claudeWorktree, homeRelativePath, projectDisplayName } from './projectName';
 import { PROJECT_PURGE_ENABLED } from './project-purge';
 import { isSearchTrigger } from './searchTrigger';
+import './search-popover.css';
 
 type Project = { hash: string; realPath: string };
 export type SearchMode = 'global' | 'projects';
