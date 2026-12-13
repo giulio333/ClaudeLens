@@ -9,7 +9,7 @@
 
 import { StrictMode, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeContext } from '../src/hooks/useTheme';
 import { ChatView } from '../src/components/project/chat/ChatView';
@@ -190,10 +190,37 @@ describe('the Lens, fed from disk', () => {
     expect(document.activeElement).toBe(actions);
 
     fireEvent.click(actions);
+    act(() => actions.focus());
+    expect(actions.getAttribute('aria-expanded')).toBe('true');
+    act(() => screen.getByRole('button', { name: 'Session' }).focus());
+    expect(actions.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(actions);
     fireEvent.click(screen.getByRole('button', { name: 'Export this message' }));
     expect(screen.getByText('Exporting 1 selected turn')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Markdown' })).toBeTruthy();
     expect(actions.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('moves focus into the Session menu and dismisses it when focus leaves', async () => {
+    mount(<ChatView project={PROJECT} session={sessionSummary()} onBack={vi.fn()} />);
+    await screen.findByText('Updated');
+
+    const trigger = screen.getByRole('button', { name: 'Session' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const addTag = screen.getByRole('button', { name: 'Add tag…' });
+    const pin = screen.getByRole('button', { name: 'Pin session' });
+    expect(document.activeElement).toBe(addTag);
+
+    pin.focus();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(pin, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+
+    fireEvent.click(trigger);
+    act(() => screen.getByRole('button', { name: 'Timeline' }).focus());
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('groups pin and tag actions in the Session menu', async () => {
@@ -212,6 +239,7 @@ describe('the Lens, fed from disk', () => {
     fireEvent.change(input, { target: { value: 'release' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     fireEvent.keyDown(input, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
     fireEvent.click(trigger);
     const chip = screen.getByTitle('Manage #release');
     fireEvent.click(chip);
