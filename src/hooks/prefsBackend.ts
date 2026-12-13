@@ -25,6 +25,7 @@ function hasBackend(): boolean {
 }
 
 const SAVE_ERROR_EVENT = 'cl-prefs-save-error';
+const writeVersions = new Map<string, number>();
 
 export function onPrefsSaveError(listener: (detail: string) => void): () => void {
   const handleError = (event: Event) => listener((event as CustomEvent<string>).detail);
@@ -35,6 +36,7 @@ export function onPrefsSaveError(listener: (detail: string) => void): () => void
 // Mirror the value to disk without blocking the local preference update.
 export function persistToDisk(key: string, value: unknown): void {
   if (!hasBackend()) return;
+  writeVersions.set(key, (writeVersions.get(key) ?? 0) + 1);
   const reportError = (detail: string) => {
     window.dispatchEvent(new CustomEvent(SAVE_ERROR_EVENT, { detail }));
   };
@@ -52,6 +54,7 @@ export function persistToDisk(key: string, value: unknown): void {
 //   (preserves pins/tags created by older, localStorage-only builds)
 export async function hydratePrefs(): Promise<void> {
   if (!hasBackend() || typeof localStorage === 'undefined') return;
+  const versionsAtStart = new Map(writeVersions);
   let disk: Record<string, unknown>;
   try {
     const res = await window.electronAPI.prefs.getAll();
@@ -62,6 +65,8 @@ export async function hydratePrefs(): Promise<void> {
   }
 
   for (const [key, event] of Object.entries(KEY_EVENTS)) {
+    // An in-flight read can return a snapshot taken before an explicit edit.
+    if (writeVersions.get(key) !== versionsAtStart.get(key)) continue;
     const diskVal = disk[key];
     if (diskVal !== undefined && diskVal !== null) {
       try {
