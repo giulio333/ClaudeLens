@@ -13,7 +13,7 @@
 //      deleted since the scan is not a session that can be opened, and
 //      fabricating a summary would put invented cost figures in the header.
 
-import { type ReactNode } from 'react';
+import { StrictMode, type ReactNode } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
@@ -83,7 +83,9 @@ type MountProps = Omit<Parameters<typeof SearchView>[0], 'onBack' | 'onOpenHit'>
 function mount(props: Partial<MountProps> = {}) {
   const onOpenHit = vi.fn();
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    </StrictMode>
   );
   const view = render(
     <SearchView initialQuery="" onBack={() => {}} {...props} onOpenHit={onOpenHit} />,
@@ -165,6 +167,34 @@ describe('SearchView', () => {
     // The summary carries the session's own figures, never zeroes we made up.
     expect(session).toBe(real);
     expect(uuid).toBe('msg-1');
+  });
+
+  it('opens the chosen excerpt instead of the first match in the session', async () => {
+    const result = oneHit();
+    const earlierHit = result.hits[0];
+    const laterHit = {
+      ...earlierHit,
+      messageUuid: 'after-compaction',
+      snippet: 'After compaction: spawn the helper.',
+      matchStart: 'After compaction: '.length,
+    };
+    bridge.api.search.conversations.mockResolvedValue(
+      ok(outcome({ results: [{ ...result, hitCount: 2, hits: [earlierHit, laterHit] }] }))
+    );
+    const real = sessionSummary({ filename: result.sessionId + '.jsonl' });
+    bridge.api.sessions.listByProject.mockResolvedValue(ok([real]));
+
+    const { onOpenHit } = mount({ initialQuery: 'spawn' });
+
+    fireEvent.click(await screen.findByRole('button', { name: /After compaction/ }));
+    await waitFor(() =>
+      expect(onOpenHit).toHaveBeenLastCalledWith(PROJECT, real, laterHit.messageUuid)
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /fixed the spawn helper/ }));
+    await waitFor(() =>
+      expect(onOpenHit).toHaveBeenLastCalledWith(PROJECT, real, earlierHit.messageUuid)
+    );
   });
 
   it('refuses a hit whose session is no longer listed, and says why', async () => {

@@ -41,12 +41,10 @@
 // the same rule the transcript view applies to sub-agent traffic.
 //
 // ── What a hit promises ──────────────────────────────────────────────────────
-// A hit names a message by `uuid`, never by position. The transcript view reads
-// through the Agent SDK, which TRUNCATES at the compaction boundary, while this
-// reads the file: a hit in pre-`/compact` history is real, on disk, and not
-// something the view can scroll to. Carrying an index would have made that
-// mismatch silent — an off-by-a-few jump to the wrong turn. With a uuid the
-// renderer either finds the message or knows it cannot, and says so.
+// A hit identifies a specific message by UUID. The transcript reader recovers
+// messages from before compaction from the same file. If the file changed or
+// the UUID is unavailable in the view, the renderer can report a missed jump
+// without scrolling to a different message.
 
 import { readFile } from 'fs/promises';
 import { basename, join } from 'path';

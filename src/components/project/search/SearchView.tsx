@@ -74,7 +74,7 @@ export function SearchView({
    * deleted since the scan is a session that cannot be opened, and saying so
    * beats navigating to an empty view.
    */
-  async function openHit(result: ConversationSearchSession) {
+  async function openHit(result: ConversationSearchSession, messageUuid: string) {
     setOpenError(null);
     const project: Project = {
       hash: result.projectHash,
@@ -96,7 +96,7 @@ export function SearchView({
         );
         return;
       }
-      onOpenHit(project, session, result.hits[0]?.messageUuid ?? '');
+      onOpenHit(project, session, messageUuid);
     } catch (e) {
       setOpenError(e instanceof Error ? e.message : String(e));
     }
@@ -262,7 +262,7 @@ export function SearchView({
                 result={result}
                 query={submitted}
                 showProject={!scoped}
-                onOpen={() => openHit(result)}
+                onOpen={messageUuid => openHit(result, messageUuid)}
               />
             ))}
 
@@ -287,7 +287,7 @@ function SessionResult({
   result: ConversationSearchSession;
   query: string;
   showProject: boolean;
-  onOpen: () => void;
+  onOpen: (messageUuid: string) => void;
 }) {
   // A project whose cwd could only be guessed is shown by its folder hash, not
   // by the inverted path: the inversion is lossy (`/` and `.` both collapse to
@@ -308,7 +308,8 @@ function SessionResult({
       }}
     >
       <button
-        onClick={onOpen}
+        type="button"
+        onClick={() => onOpen(result.hits[0]?.messageUuid ?? '')}
         className="w-full text-left"
         style={{ display: 'block', marginBottom: 8 }}
       >
@@ -338,7 +339,7 @@ function SessionResult({
 
       <div className="flex flex-col gap-1.5">
         {result.hits.map((hit, i) => (
-          <HitLine key={`${hit.messageUuid}-${i}`} hit={hit} query={query} />
+          <HitLine key={`${hit.messageUuid}-${i}`} hit={hit} query={query} onOpen={onOpen} />
         ))}
       </div>
     </div>
@@ -348,13 +349,27 @@ function SessionResult({
 /** One snippet, with the matched run marked. The offsets come from the scan —
  *  re-finding the query here would disagree with it on any fold the regex
  *  engine handled and the naive search would not. */
-function HitLine({ hit, query }: { hit: ConversationSearchHit; query: string }) {
+function HitLine({
+  hit,
+  query,
+  onOpen,
+}: {
+  hit: ConversationSearchHit;
+  query: string;
+  onOpen: (messageUuid: string) => void;
+}) {
   const before = hit.snippet.slice(0, hit.matchStart);
   const match = hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength);
   const after = hit.snippet.slice(hit.matchStart + hit.matchLength);
 
   return (
-    <div className="flex items-baseline gap-2" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+    <button
+      type="button"
+      aria-label={hit.snippet}
+      className="flex items-baseline gap-2 rounded text-left hover:bg-[var(--cl-paper)] focus-visible:outline-2 focus-visible:outline-[var(--cl-accent)]"
+      style={{ fontSize: 12.5, lineHeight: 1.5 }}
+      onClick={() => onOpen(hit.messageUuid)}
+    >
       <span
         title={hit.kind === 'thinking' ? 'reasoning block' : undefined}
         style={{
@@ -384,7 +399,7 @@ function HitLine({ hit, query }: { hit: ConversationSearchHit; query: string }) 
         </mark>
         {after}
       </span>
-    </div>
+    </button>
   );
 }
 
