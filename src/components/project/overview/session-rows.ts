@@ -37,7 +37,7 @@ export function liveActivityLine(
   if (!active) return null;
   if (active.status === 'waiting') {
     return {
-      text: `Needs you · ${active.waitingFor || 'a prompt in the terminal'}`,
+      text: active.waitingFor || 'A prompt in the terminal',
       waiting: true,
     };
   }

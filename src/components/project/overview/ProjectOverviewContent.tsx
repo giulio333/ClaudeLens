@@ -1702,7 +1702,8 @@ const SessionRow = memo(function SessionRow({
           >
             {sessionTitle(s)}
           </span>
-          {live && <LiveTag />}
+          {live &&
+            (liveWaiting ? <span className="cl-srow-needs-you">Needs you</span> : <LiveTag />)}
           <ExpiryTag date={s.date} cleanupDays={cleanupDays} />
           {/* rendered only when there are tags: an empty flex item would still
               take the head's gap */}
@@ -1732,8 +1733,8 @@ const SessionRow = memo(function SessionRow({
             </span>
           )}
           {liveLine && (
-            <span className={`act${liveWaiting ? ' is-waiting' : ''}`} title={liveLine}>
-              <span className="act-dot" />
+            <span className="act" title={liveLine}>
+              {!liveWaiting && <span className="act-dot" />}
               <span className="txt">{liveLine}</span>
             </span>
           )}

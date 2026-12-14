@@ -109,11 +109,11 @@ describe('liveActivityLine', () => {
 
   it('says what a waiting session needs, and falls back when the registry does not say', () => {
     expect(liveActivityLine({ status: 'waiting', waitingFor: 'approve Bash' }, editing)).toEqual({
-      text: 'Needs you · approve Bash',
+      text: 'approve Bash',
       waiting: true,
     });
     expect(liveActivityLine({ status: 'waiting' }, undefined)?.text).toBe(
-      'Needs you · a prompt in the terminal'
+      'A prompt in the terminal'
     );
   });
 });

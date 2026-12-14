@@ -19076,6 +19076,18 @@ select.cl-opt-input {
   font-style: italic;
   color: var(--cl-ink-4);
 }
+.cl-srow-needs-you {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border: 1px solid color-mix(in oklch, var(--cl-accent) 24%, transparent);
+  border-radius: 5px;
+  background: var(--cl-accent-soft);
+  color: var(--cl-accent-ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
 .cl-srow-tags {
   display: inline-flex;
   align-items: center;
@@ -19118,9 +19130,7 @@ select.cl-opt-input {
 .cl-srow-sub.model.fable .dot {
   background: var(--cl-fable);
 }
-/* What a live session is doing, after the model on the same line: its own
-   dot, set off by a gap rather than a separator glyph. Green while it works,
-   the accent while it waits on the user. */
+/* Activity follows the model. The green dot marks work in progress. */
 .cl-srow-sub .act {
   display: inline-flex;
   align-items: center;
@@ -19135,12 +19145,6 @@ select.cl-opt-input {
   border-radius: 50%;
   background: var(--cl-ok);
   flex-shrink: 0;
-}
-.cl-srow-sub .act.is-waiting {
-  color: var(--cl-accent-ink);
-}
-.cl-srow-sub .act.is-waiting .act-dot {
-  background: var(--cl-accent);
 }
 /* Tokens and messages side by side, then the age. Fixed widths are what align
    the columns down the list. No cost: the per-row bar against the priciest
